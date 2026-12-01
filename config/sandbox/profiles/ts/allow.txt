@@ -1,0 +1,3 @@
+^registry\.npmjs\.org$
+^registry\.yarnpkg\.com$
+^repo\.yarnpkg\.com$

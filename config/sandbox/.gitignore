@@ -1,0 +1,20 @@
+# Per-project and local only, never committed: they describe the projects pi works on
+# (a work codebase, what earlier runs found in it). Each Mac keeps its own.
+PROJECT_NOTES.md
+OVERVIEW.md
+repo-map.md
+
+# Profiles: only the templates are shared. Your own (one per repository, named after it)
+# stay on the Mac that uses them.
+/profiles/*
+!/profiles/dotnet/
+!/profiles/ts/
+
+# Clones, caches, reports, logs and pi's credentials
+/repos/
+/cache/
+/out/
+/pi-agent/sessions/
+/pi-agent/auth.json
+/pi-agent/models-store.json
+.DS_Store

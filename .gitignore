@@ -1,0 +1,11 @@
+# Only docs, config copies and scripts belong here. Never: clones, caches, logs,
+# models, pi credentials (auth.json, models-store.json) or session logs, and never a
+# profile's PROJECT_NOTES.md or OVERVIEW.md (per project, local only; any folder).
+PROJECT_NOTES.md
+OVERVIEW.md
+repo-map.md
+.DS_Store
+*.gguf
+sessions/
+auth.json
+models-store.json
