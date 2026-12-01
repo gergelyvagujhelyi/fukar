@@ -19,15 +19,19 @@ profile. Set up and measured on an M4 MacBook Air (24 GB) in November 2026.
 
 ## 1. What a 24 GB Mac can do (measured on a base M4)
 
-**Memory.** macOS lets the GPU use about 16 GB of the 24 GB. What has to fit:
+**Memory.** What has to fit in the 24 GB:
 
 | | Memory |
 |---|---|
-| Model weights (Ternary Bonsai 2.5 27B, PQ2_0) | 7.2 GB |
-| Context cache, 128k tokens, 8-bit | ~4 GB |
-| **Model server total** (measured) | **11.3 GB** |
-| Docker Desktop VM (sandbox + builds) | 4 GB (cap) |
-| macOS and apps | the rest |
+| **Model server** (measured) | **11.3 GB** |
+| &nbsp;&nbsp;of which: model weights (Ternary Bonsai 2.5 27B, PQ2_0) | 7.2 GB |
+| &nbsp;&nbsp;of which: context cache, 128k tokens, 8-bit | ~4 GB |
+| **Docker Desktop VM** (sandbox + builds) | **4 GB** (cap) |
+| **Together** | **~15.3 GB** |
+| macOS and apps | the rest, ~8.7 GB |
+
+The model server also has to fit in the GPU's share: macOS lets the GPU use about 16 GB
+of the 24 GB, and 11.3 GB does.
 
 It fits, but it's tight: with Docker's VM at 8 GB macOS used 5.5 GB of swap, so the VM
 is now capped at 4 GB. Two things to know:
