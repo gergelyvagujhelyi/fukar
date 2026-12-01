@@ -279,7 +279,8 @@ for the sandbox is `config/sandbox/pi-agent/` (mounted as `~/.pi/agent`):
   `compat`: `thinkingFormat: openai`, `maxTokensField: max_tokens`,
   `supportsDeveloperRole: false`.
 - `settings.json`: default provider/model, compaction keeps 16384 tokens free.
-- `extensions/search.ts`, `extensions/codenav.ts`: extra tools (section 6).
+- `extensions/search.ts`, `extensions/codenav.ts`, `extensions/project.ts`: extra tools;
+  `extensions/read-guard.ts`, `extensions/squeeze.ts`: hooks on pi's own tools (section 6).
 
 `run.sh` also starts pi with `--tools +grep,+find,+ls` and a set of rules
 (`rules/review.md`, project details from the profile):
@@ -316,6 +317,30 @@ config pointing at `http://127.0.0.1:8080/v1`.
 3. **Project notes** (section 5): no run redoes what an earlier one ruled out.
 4. **One area per run, medium thinking.** `xhigh` thinking produced 9–11-minute
    thinking stretches; a whole-repo task spent two hours just reading one service.
+5. **No second read of the same thing** (`read-guard.ts`). A `read` of a file and range
+   already read in this session, with the file unchanged (size, mtime, ctime), is blocked
+   with a note that the content is in the context above; asking again right after goes
+   through, and compaction starts the record over.
+6. **Shorter command output** (`squeeze.ts`). Long `bash` output (40+ lines) loses restore
+   chatter, warnings dotnet prints twice, warnings past the first 25 (counted by code),
+   stack frames in the runtime, framework or packages, runs of passing-test lines, repeated
+   lines, colour codes and progress redraws; errors, failing tests and their messages, the
+   project's own frames and the summary stay. When pi cut the output to its last 2000 lines,
+   the whole output is squeezed instead, so an error at the start isn't lost. The raw output
+   is saved (`/tmp/pi-out/` in the container) and the note at the end names the file.
+   Tested with made-up logs: a failing dotnet test run went from 140 lines to 42.
+7. **One tool for tests, builds and type checks** (`project.ts`).
+   `project(action: "test" | "build" | "typecheck", path, filter)` finds the toolchain
+   (.NET: the project a file belongs to, or the .sln/.slnx, and asks which one when there
+   are several; npm/pnpm/yarn from the lockfile with Vitest or Jest; pytest), runs the
+   command with `CI=true`, returns the squeezed output with the exact command and exit code
+   on top (the rules ask for both in a report), and stops the whole process group on a
+   timeout (30 min by default) or Esc. `npx` never downloads a missing tool. No more turns
+   spent guessing the test command.
+
+5–7 come from SoulForge (ProxySoul's coding harness), which does the same against cloud API
+costs. Tested 2026-12-02 with pi 1.6.0 on the Mac against a scripted fake model server; not
+yet tried in the containers with real dotnet, pnpm or pytest, or with Bonsai.
 
 A real knowledge graph was considered and skipped: the questions the agent asks
 ("where is X", "show me X", "who calls X") are answered directly by the tools in 2.

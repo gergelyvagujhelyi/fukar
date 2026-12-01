@@ -18,7 +18,7 @@ DOTNET_CHANNELS="11.0 8.0"
 WORK_NOTE='/work is a throwaway copy of the repository in review mode, deleted when the run ends'
 PROD_CODE='production code (anything outside the test projects)'
 MAP_DESC='the projects, their source files and the HTTP endpoints'
-TOOLS='Tools: build "cd /work && dotnet build"; all tests "dotnet test" (the first run restores NuGet packages and compiles for minutes: use a long timeout); one test "dotnet test <test project folder> --filter FullyQualifiedName~<name>". If the root has several .sln files, name one. Add your failing test to the matching test project, and save a copy of every test file you add or change under /out/tests/ (same relative path): in review mode /work is deleted when the run ends. Compiler warnings and analyzer output are leads to check, not bugs by themselves.'
+TOOLS='Tools: project(action: "build" | "test", path, filter) runs the build or tests with the right command and shortens the output; by hand: build "cd /work && dotnet build"; all tests "dotnet test" (the first run restores NuGet packages and compiles for minutes: use a long timeout); one test "dotnet test <test project folder> --filter FullyQualifiedName~<name>". If the root has several .sln files, name one. Add your failing test to the matching test project, and save a copy of every test file you add or change under /out/tests/ (same relative path): in review mode /work is deleted when the run ends. Compiler warnings and analyzer output are leads to check, not bugs by themselves.'
 
 profile_build() {
   docker build -q -t "$IMAGE" --build-arg DOTNET_CHANNELS="$DOTNET_CHANNELS" "profiles/$PROFILE" >/dev/null
