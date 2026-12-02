@@ -67,6 +67,14 @@ files and routes) and gives it to pi; pi also has the tools `outline(file)`, `sh
 and `callers(name)` for Python, Kotlin, C# and TypeScript/JavaScript
 (`pi-agent/extensions/codenav.ts`), so it reads single functions instead of whole files.
 
+Reading less, three more extensions (`pi-agent/extensions/`): `read-guard.ts` blocks a second
+`read` of an unchanged file (same lines) and says the content is already in the context;
+`squeeze.ts` shortens long `bash` output (restore chatter, repeated warnings, library stack
+frames, passing-test lines) and saves the raw output under `/tmp/pi-out/`; `project.ts` is a
+tool, `project(action: "test" | "build" | "typecheck", path, filter)`, that picks the command
+(.NET, npm/pnpm/yarn with Vitest/Jest, pytest), runs it and returns the shortened output with
+the exact command and exit code on top.
+
 Inside the container, dotnet: `dotnet build`, `dotnet test` (both modes; in review mode on
 the copy, so pi's tests are lost at the end unless saved to `/out/tests/`, which its rules
 ask for). NuGet packages are cached in `cache/dotnet-nuget/`. A repository that pins another
