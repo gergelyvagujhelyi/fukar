@@ -34,8 +34,10 @@ const NPM_DEPRECATED = /^npm (?:warn|WARN) deprecated /;
 const WARNING = /\b(?:warning|warn)\s+([A-Z]{1,10}\d{2,6})\b/i;
 const FRAME = /^\s+(?:at\s+\S|---\s*End of (?:inner exception )?stack trace)/;
 // Frames that are not the project's own code: runtime, framework, test runner, packages.
+// Only "(<anonymous>)" as the location: "at Object.<anonymous> (/work/x.test.ts:4:15)" is
+// Jest's frame for the test itself.
 const LIBRARY_FRAME =
-  /node_modules|node:internal|\(node:|<anonymous>|\bat (?:System|Microsoft|Xunit|NUnit|MSTest|Castle|Moq|FluentAssertions|Shouldly)\.|---\s*End of/;
+  /node_modules|node:internal|\(node:|\(<anonymous>\)|\bat(?:System|Microsoft|Xunit|NUnit|MSTest|Castle|Moq|FluentAssertions|Shouldly)\.|---\s*End of/;
 const WARNINGS_HERE = "\u0000warnings";
 const DEPRECATED_HERE = "\u0000deprecated";
 const PASSING = /^\s*(?:[✓√✔]\s|PASS\s|Passed\s+\S)/;

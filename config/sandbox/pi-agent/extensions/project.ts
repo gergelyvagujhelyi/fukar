@@ -79,7 +79,9 @@ function planDotnet(action: Action, target: string, root: string, filter?: strin
   }
   const verb = action === "test" ? "test" : "build"; // the compiler is the type check
   const cmd = ["dotnet", verb, arg, "--nologo", "-v", "q"];
-  if (action === "test" && filter) cmd.push("--filter", `FullyQualifiedName~${filter}`);
+  // VSTest filter syntax: \ ( ) & | = ! ~ are escaped with a backslash, a comma as %2C
+  const esc = (s: string) => s.replace(/[\\()&|=!~]/g, "\\$&").replace(/,/g, "%2C");
+  if (action === "test" && filter) cmd.push("--filter", `FullyQualifiedName~${esc(filter)}`);
   const note = action === "typecheck" ? "For .NET the build is the type check." : undefined;
   return { cmd, cwd: where, note };
 }
@@ -111,15 +113,17 @@ function planNode(action: Action, target: string, root: string, filter?: string)
 
   if (action === "test") {
     const script = scripts.test ?? "";
+    const noScript = !script || /no test specified/.test(script); // npm init's placeholder
     const runner = /\bvitest\b/.test(script) ? "vitest" : /\bjest\b|react-scripts test/.test(script) ? "jest"
-      : !script && deps.vitest ? "vitest" : !script && deps.jest ? "jest" : null;
+      : noScript && deps.vitest ? "vitest" : noScript && deps.jest ? "jest" : null;
     const args: string[] = [];
-    if (!isDir(target)) args.push(relative(pkgDir, target));
+    // a test file, or a folder below the package: Vitest and Jest both take it as a path filter
+    if (target !== pkgDir) args.push(relative(pkgDir, target));
     if (filter) {
       if (runner) args.push("-t", filter);
       else return `Can't tell the test runner from the test script ("${script}"), so filter can't be passed. Run it with bash.`;
     }
-    if (script && !/no test specified/.test(script)) return { cmd: run("test", args), cwd: pkgDir };
+    if (!noScript) return { cmd: run("test", args), cwd: pkgDir };
     if (runner === "vitest") return { cmd: ["npx", "--no", "vitest", "run", ...args], cwd: pkgDir };
     if (runner === "jest") return { cmd: ["npx", "--no", "jest", ...args], cwd: pkgDir };
     return `${relative(root, pkgDir) || "The root"} package.json has no test script and no Vitest or Jest. Look for the tests' package with the repo map.`;
@@ -140,7 +144,7 @@ function planPython(action: Action, target: string, root: string, filter?: strin
   const dir = findUp(target, root, (d) =>
     ["pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"].some((f) => existsSync(join(d, f))),
   );
-  if (!dir) return "No pytest.ini, pyproject.toml, setup.cfg or conftest.py found here or above.";
+  if (!dir) return "No pytest.ini, pyproject.toml, setup.cfg, tox.ini or conftest.py found here or above.";
   const cmd = ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider"];
   if (target !== dir) cmd.push(relative(dir, target));
   if (filter) cmd.push("-k", filter);
@@ -163,8 +167,19 @@ function plan(action: Action, target: string, root: string, filter?: string): Pl
   return found[0].f(action, target, root, filter);
 }
 
-function runCmd(p: Plan, timeoutMs: number, signal?: AbortSignal): Promise<{ out: string; code: number | null; why?: string; secs: number }> {
+const DRAIN_MS = 2000; // after the command exits, wait this long for the rest of its output
+
+interface Ran {
+  out: string;
+  code: number | null;
+  why?: string; // set when the run did not finish by itself: timeout, Esc, kill, could not start
+  leftover?: boolean; // something it started was still running after it exited, and was stopped
+  secs: number;
+}
+
+function runCmd(p: Plan, timeoutMs: number, signal?: AbortSignal): Promise<Ran> {
   const t0 = Date.now();
+  if (signal?.aborted) return Promise.resolve({ out: "", code: null, why: "stopped (Esc) before it started", secs: 0 });
   return new Promise((done) => {
     const child = spawn(p.cmd[0], p.cmd.slice(1), {
       cwd: p.cwd,
@@ -174,25 +189,56 @@ function runCmd(p: Plan, timeoutMs: number, signal?: AbortSignal): Promise<{ out
     });
     let out = "";
     let why: string | undefined;
-    const add = (c: Buffer) => {
-      if (out.length < 64 * 1024 * 1024) out += c.toString();
+    let code: number | null = null;
+    let leftover = false;
+    let finished = false;
+    let drain: NodeJS.Timeout | undefined;
+    // decode per stream, so a character split between two chunks stays whole
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    const add = (c: string) => {
+      if (out.length < 64 * 1024 * 1024) out += c;
     };
     child.stdout.on("data", add);
     child.stderr.on("data", add);
+    const killGroup = (sig: NodeJS.Signals) => {
+      try { process.kill(-child.pid!, sig); } catch {}
+    };
     const stop = (reason: string) => {
       why ??= reason;
-      try { process.kill(-child.pid!, "SIGTERM"); } catch {}
-      setTimeout(() => { try { process.kill(-child.pid!, "SIGKILL"); } catch {} }, 5000).unref();
+      killGroup("SIGTERM");
+      setTimeout(() => killGroup("SIGKILL"), 5000).unref();
     };
     const timer = setTimeout(() => stop(`timed out after ${Math.round(timeoutMs / 60000)} min`), timeoutMs);
     const onAbort = () => stop("stopped (Esc)");
     signal?.addEventListener("abort", onAbort, { once: true });
-    child.on("error", (e) => { why ??= `could not start: ${e.message}`; });
-    child.on("close", (code) => {
+    const finish = () => {
+      if (finished) return;
+      finished = true;
       clearTimeout(timer);
+      clearTimeout(drain);
       signal?.removeEventListener("abort", onAbort);
-      done({ out, code, why, secs: Math.round((Date.now() - t0) / 1000) });
+      done({ out, code, why, leftover, secs: Math.round((Date.now() - t0) / 1000) });
+    };
+    child.on("error", (e) => {
+      why ??= `could not start: ${e.message}`;
+      if (child.pid === undefined) finish();
     });
+    // 'close' waits for everyone holding the output pipes, including background processes the
+    // command left running (a build server, a watcher, a stray test worker): finish when the
+    // command itself exits, give the output a moment, then stop whatever is left.
+    child.on("exit", (c, sig) => {
+      code = c;
+      if (sig && !why) why = sig === "SIGKILL" ? "was killed (SIGKILL: out of memory?)" : `was killed (${sig})`;
+      drain = setTimeout(() => {
+        leftover = true;
+        killGroup("SIGKILL");
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish();
+      }, DRAIN_MS);
+    });
+    child.on("close", finish); // all output read (or 'exit' never came)
   });
 }
 
@@ -233,8 +279,9 @@ export default function (pi: ExtensionAPI) {
       const status = r.why ? `Command ${r.why}` : `Command exited with code ${r.code} (${r.secs} s)`;
       const result = r.code === 0 && !r.why ? "OK" : "FAILED";
       const body = squeezeForModel(r.out.trimEnd() || "(no output)", rawPath);
+      const left = r.leftover ? "\n(A process it started was still running after it exited; it was stopped.)" : "";
       return {
-        content: [{ type: "text" as const, text: `${command}\n${p.note ? p.note + "\n" : ""}\n${body}\n\n${status}: ${result}` }],
+        content: [{ type: "text" as const, text: `${command}\n${p.note ? p.note + "\n" : ""}\n${body}\n\n${status}: ${result}${left}` }],
         details: { command, exitCode: r.code, seconds: r.secs, rawPath },
         isError: result !== "OK",
       };
