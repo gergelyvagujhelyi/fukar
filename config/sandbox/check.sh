@@ -174,7 +174,8 @@ section "Sandbox ($SANDBOX)"
 MISSING=
 for f in run.sh entry.sh rules/review.md egress/Dockerfile egress/tinyproxy.conf \
          pi-agent/models.json pi-agent/settings.json pi-agent/extensions/codenav.ts \
-         pi-agent/extensions/search.ts codenav/codenav.py \
+         pi-agent/extensions/search.ts pi-agent/extensions/project.ts \
+         pi-agent/extensions/squeeze.ts pi-agent/extensions/read-guard.ts codenav/codenav.py \
          "profiles/$PROFILE/Dockerfile" "profiles/$PROFILE/allow.txt"; do
   [ -f "$f" ] || MISSING="$MISSING $f"
 done

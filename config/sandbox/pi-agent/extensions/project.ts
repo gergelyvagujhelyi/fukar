@@ -11,7 +11,7 @@
  */
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
@@ -81,8 +81,12 @@ function planDotnet(action: Action, target: string, root: string, filter?: strin
   const cmd = ["dotnet", verb, arg, "--nologo", "-v", "q"];
   // VSTest filter syntax: \ ( ) & | = ! ~ are escaped with a backslash, a comma as %2C
   const esc = (s: string) => s.replace(/[\\()&|=!~]/g, "\\$&").replace(/,/g, "%2C");
-  if (action === "test" && filter) cmd.push("--filter", `FullyQualifiedName~${esc(filter)}`);
-  const note = action === "typecheck" ? "For .NET the build is the type check." : undefined;
+  // A test file: run the tests of the class named after it (the usual one class per file).
+  const cls = action === "test" && /\.(cs|fs|vb)$/.test(target) ? basename(target).replace(/\.\w+$/, "") : "";
+  const terms = [cls, filter].filter(Boolean).map((t) => `FullyQualifiedName~${esc(t!)}`);
+  if (action === "test" && terms.length) cmd.push("--filter", terms.join("&"));
+  const note = action === "typecheck" ? "For .NET the build is the type check."
+    : cls ? `Ran the tests in ${cls} (the class named after the file); for the whole project, pass its folder or .csproj.` : undefined;
   return { cmd, cwd: where, note };
 }
 
@@ -135,7 +139,28 @@ function planNode(action: Action, target: string, root: string, filter?: string)
   for (const s of ["typecheck", "type-check", "check-types", "tsc"]) if (scripts[s]) return { cmd: run(s, []), cwd: pkgDir };
   const tsDir = findUp(target, root, (d) => existsSync(join(d, "tsconfig.json")));
   if (!tsDir) return "No typecheck script and no tsconfig.json found here or above.";
+  const refs = referencesOnly(join(tsDir, "tsconfig.json"));
+  if (refs?.length) {
+    // `"files": [], "references": [...]` (Vite's templates) gives tsc nothing to check: check each one
+    const list = refs.map(quote).join(" ");
+    const script = `s=0; for p in ${list}; do echo "== tsc --noEmit -p $p"; npx --no tsc --noEmit -p "$p" || s=1; done; exit $s`;
+    return { cmd: ["sh", "-c", script], cwd: tsDir, note: "tsconfig.json only lists project references, so each referenced config is checked." };
+  }
   return { cmd: ["npx", "--no", "tsc", "--noEmit", "-p", "tsconfig.json"], cwd: tsDir };
+}
+
+/** The referenced configs when a tsconfig.json has references and nothing of its own to check, else null. */
+function referencesOnly(file: string): string[] | null {
+  try {
+    // tsconfig is JSON with comments and trailing commas; if this simple clean-up isn't enough, give up
+    const text = readFileSync(file, "utf-8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1");
+    const c = JSON.parse(text) as { files?: unknown[]; include?: unknown[]; references?: { path?: string }[] };
+    if (!c.references?.length || c.include !== undefined || (c.files !== undefined && c.files.length > 0)) return null;
+    if (c.files === undefined) return null; // no files and no include: tsc checks the whole folder by default
+    return c.references.map((r) => r.path).filter((p): p is string => typeof p === "string");
+  } catch {
+    return null;
+  }
 }
 
 // ---------- Python ----------
@@ -167,6 +192,7 @@ function plan(action: Action, target: string, root: string, filter?: string): Pl
   return found[0].f(action, target, root, filter);
 }
 
+const OUT_HALF = 32 * 1024 * 1024; // keep the first and the last 32 MB of output
 const DRAIN_MS = 2000; // after the command exits, wait this long for the rest of its output
 
 interface Ran {
@@ -174,6 +200,7 @@ interface Ran {
   code: number | null;
   why?: string; // set when the run did not finish by itself: timeout, Esc, kill, could not start
   leftover?: boolean; // something it started was still running after it exited, and was stopped
+  droppedMB?: number; // output past the first and last 32 MB that was not kept
   secs: number;
 }
 
@@ -187,7 +214,9 @@ function runCmd(p: Plan, timeoutMs: number, signal?: AbortSignal): Promise<Ran> 
       env: { ...process.env, CI: "true", MSBUILDDISABLENODEREUSE: "1", DOTNET_CLI_TELEMETRY_OPTOUT: "1", FORCE_COLOR: "0", NO_COLOR: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let out = "";
+    let head = ""; // the first OUT_HALF of the output
+    let tail = ""; // the rest, cut to the last OUT_HALF when it grows past twice that
+    let dropped = 0;
     let why: string | undefined;
     let code: number | null = null;
     let leftover = false;
@@ -197,8 +226,20 @@ function runCmd(p: Plan, timeoutMs: number, signal?: AbortSignal): Promise<Ran> 
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     const add = (c: string) => {
-      if (out.length < 64 * 1024 * 1024) out += c;
+      if (head.length < OUT_HALF) {
+        const room = OUT_HALF - head.length;
+        head += c.slice(0, room);
+        c = c.slice(room);
+      }
+      if (!c) return;
+      tail += c;
+      if (tail.length > 2 * OUT_HALF) {
+        dropped += tail.length - OUT_HALF;
+        tail = tail.slice(-OUT_HALF);
+      }
     };
+    const output = () =>
+      dropped ? `${head}\n\n… ${Math.round(dropped / 1048576)} MB of output left out here (too long to keep) …\n\n${tail}` : head + tail;
     child.stdout.on("data", add);
     child.stderr.on("data", add);
     const killGroup = (sig: NodeJS.Signals) => {
@@ -218,7 +259,7 @@ function runCmd(p: Plan, timeoutMs: number, signal?: AbortSignal): Promise<Ran> 
       clearTimeout(timer);
       clearTimeout(drain);
       signal?.removeEventListener("abort", onAbort);
-      done({ out, code, why, leftover, secs: Math.round((Date.now() - t0) / 1000) });
+      done({ out: output(), code, why, leftover, droppedMB: dropped ? Math.round(dropped / 1048576) : undefined, secs: Math.round((Date.now() - t0) / 1000) });
     };
     child.on("error", (e) => {
       why ??= `could not start: ${e.message}`;
@@ -279,7 +320,8 @@ export default function (pi: ExtensionAPI) {
       const status = r.why ? `Command ${r.why}` : `Command exited with code ${r.code} (${r.secs} s)`;
       const result = r.code === 0 && !r.why ? "OK" : "FAILED";
       const body = squeezeForModel(r.out.trimEnd() || "(no output)", rawPath);
-      const left = r.leftover ? "\n(A process it started was still running after it exited; it was stopped.)" : "";
+      const left = (r.leftover ? "\n(A process it started was still running after it exited; it was stopped.)" : "") +
+        (r.droppedMB ? `\n(The output was too long to keep whole: ${r.droppedMB} MB in the middle was not kept.)` : "");
       return {
         content: [{ type: "text" as const, text: `${command}\n${p.note ? p.note + "\n" : ""}\n${body}\n\n${status}: ${result}${left}` }],
         details: { command, exitCode: r.code, seconds: r.secs, rawPath },

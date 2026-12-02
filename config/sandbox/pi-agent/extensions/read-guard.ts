@@ -19,6 +19,10 @@ interface Seen {
 }
 
 const seen = new Map<string, Seen>();
+// The file's stamp when each read started, by tool call id. Taken before the read runs, since
+// a parallel call in the same turn may change the file before the read's result comes back:
+// then the next read sees a different stamp and goes through.
+const before = new Map<string, string | null>();
 
 function absPath(p: string, cwd: string): string {
   let s = p.trim().replace(/^@/, "");
@@ -52,16 +56,20 @@ function range(input: { offset?: number; limit?: number }): string {
 }
 
 export default function (pi: ExtensionAPI) {
-  const reset = () => seen.clear();
+  const reset = () => { seen.clear(); before.clear(); };
   pi.on("session_start", reset);
   pi.on("session_compact", reset);
   pi.on("session_tree", reset);
 
   pi.on("tool_call", (event, ctx) => {
-    if (!isToolCallEventType("read", event) || !event.input?.path) return;
+    // Reads another tool makes (a codemode script) never reach the model's context: ignore them.
+    if (event.parentToolCallId || !isToolCallEventType("read", event) || !event.input?.path) return;
     const { path, key } = keyOf(event.input, ctx.cwd);
+    const now = stampOf(path);
+    before.set(event.toolCallId, now);
     const prev = seen.get(key);
-    if (!prev || prev.blocked || prev.stamp !== stampOf(path)) return;
+    if (!prev || prev.blocked || prev.stamp !== now) return;
+    before.delete(event.toolCallId);
     prev.blocked = true;
     return {
       block: true,
@@ -73,11 +81,13 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("tool_result", (event, ctx) => {
-    if (event.toolName !== "read" || event.isError) return;
+    if (event.toolName !== "read" || event.parentToolCallId) return;
+    const stamp = before.get(event.toolCallId);
+    before.delete(event.toolCallId);
+    if (event.isError || !stamp) return;
     const input = event.input as { path?: string; offset?: number; limit?: number };
     if (!input?.path) return;
-    const { path, key } = keyOf(input as { path: string }, ctx.cwd);
-    const stamp = stampOf(path);
-    if (stamp) seen.set(key, { stamp, blocked: false });
+    const { key } = keyOf(input as { path: string }, ctx.cwd);
+    seen.set(key, { stamp, blocked: false });
   });
 }

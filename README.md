@@ -332,7 +332,8 @@ config pointing at `http://127.0.0.1:8080/v1`.
 7. **One tool for tests, builds and type checks** (`project.ts`).
    `project(action: "test" | "build" | "typecheck", path, filter)` finds the toolchain
    (.NET: the project a file belongs to, or the .sln/.slnx, and asks which one when there
-   are several; npm/pnpm/yarn from the lockfile with Vitest or Jest; pytest), runs the
+   are several, and a test file runs the class named after it; npm/pnpm/yarn from the
+   lockfile with Vitest or Jest; pytest), runs the
    command with `CI=true`, returns the squeezed output with the exact command and exit code
    on top (the rules ask for both in a report), and stops the whole process group on a
    timeout (30 min by default) or Esc. `npx` never downloads a missing tool. No more turns

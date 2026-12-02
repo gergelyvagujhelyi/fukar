@@ -11,7 +11,7 @@
  * codes and progress redraws. project.ts uses the same squeeze() for its own output.
  */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, truncateTail, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, truncateHead, truncateTail, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MIN_LINES = 40; // shorter output is left as it is (apart from colours and redraws)
 const MAX_WARNINGS = 25; // distinct warnings kept; the rest are counted by code
@@ -19,6 +19,8 @@ const MAX_OWN_FRAMES = 8; // stack frames from the project's code kept per stack
 const PASS_RUN_KEEP = 2; // passing-test lines kept from a long run of them
 const RAW_DIR = "/tmp/pi-out";
 const MAX_FULL_READ = 8 * 1024 * 1024; // re-read pi's full-output file only up to this size
+const HEAD_LINES = 100; // when the result is still too long, keep this much of the start (often the first error)
+const HEAD_BYTES = 10 * 1024;
 
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[=>]/g;
 
@@ -181,14 +183,31 @@ export function saveRaw(id: string, text: string): string | null {
   }
 }
 
-/** squeeze(), then keep the last 2000 lines / 50KB, with one note saying what happened. */
+/**
+ * Keep what fits in 2000 lines / 50KB. When it doesn't all fit, keep the start (where the first
+ * error usually is) and the end (the summary), and say how many lines in between were left out.
+ */
+function fit(text: string): { content: string; note?: string } {
+  const all = truncateTail(text, { maxLines: DEFAULT_MAX_LINES, maxBytes: DEFAULT_MAX_BYTES });
+  if (!all.truncated) return { content: all.content };
+  const head = truncateHead(text, { maxLines: HEAD_LINES, maxBytes: HEAD_BYTES });
+  const tail = truncateTail(text, { maxLines: DEFAULT_MAX_LINES - HEAD_LINES, maxBytes: DEFAULT_MAX_BYTES - HEAD_BYTES });
+  const gap = all.totalLines - head.outputLines - tail.outputLines;
+  if (head.outputLines === 0 || gap <= 0) return { content: all.content, note: `only the last ${all.outputLines} of ${all.totalLines} lines shown` };
+  return {
+    content: `${head.content}\n\n… ${gap} lines left out …\n\n${tail.content}`,
+    note: `only the first ${head.outputLines} and last ${tail.outputLines} of ${all.totalLines} lines shown`,
+  };
+}
+
+/** squeeze(), then fit() into 2000 lines / 50KB, with one note saying what happened. */
 export function squeezeForModel(raw: string, rawPath: string | null, alreadyCut = false): string {
   const s = squeeze(raw);
-  const t = truncateTail(s.text.trimEnd(), { maxLines: DEFAULT_MAX_LINES, maxBytes: DEFAULT_MAX_BYTES });
+  const t = fit(s.text.trimEnd());
   const parts: string[] = [];
   if (alreadyCut) parts.push("too long to show whole: this is its end");
   if (s.notes.length) parts.push(`shortened from ${s.before} to ${s.after} lines (left out: ${s.notes.join(", ")})`);
-  if (t.truncated) parts.push(`only the last ${t.outputLines} of ${t.totalLines} lines shown`);
+  if (t.note) parts.push(t.note);
   if (!parts.length) return t.content;
   const where = rawPath ? ` Raw output: ${rawPath} (read it with offset/limit if you need what was left out).` : "";
   return `${t.content}\n\n[Output ${parts.join("; ")}.${where}]`;
@@ -213,9 +232,11 @@ export default function (pi: ExtensionAPI) {
     const cut = body.match(PI_CUT);
     if (cut) {
       const full = cut[1].trim();
-      rawPath = full;
+      let size = -1;
+      try { size = statSync(full).size; } catch {}
+      if (size >= 0) rawPath = full; // name the file only if it is there
       try {
-        if (statSync(full).size > MAX_FULL_READ) throw new Error("too big");
+        if (size < 0 || size > MAX_FULL_READ) throw new Error("missing or too big");
         body = readFileSync(full, "utf-8");
       } catch {
         body = body.slice(0, cut.index);
