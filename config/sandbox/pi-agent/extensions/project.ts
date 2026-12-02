@@ -157,7 +157,7 @@ function plan(action: Action, target: string, root: string, filter?: string): Pl
   const found = [
     { dir: near(/\.(csproj|fsproj|vbproj|sln|slnx)$/), f: planDotnet },
     { dir: near(/^package\.json$/), f: planNode },
-    { dir: near(/^(pytest\.ini|conftest\.py)$/), f: planPython },
+    { dir: near(/^(pytest\.ini|conftest\.py|pyproject\.toml|setup\.cfg|tox\.ini)$/), f: planPython },
   ].filter((c) => c.dir).sort((a, b) => b.dir!.length - a.dir!.length); // deepest first
   if (!found.length) return "No .NET, JavaScript/TypeScript or pytest project found here or above. Run the checks with bash.";
   return found[0].f(action, target, root, filter);
