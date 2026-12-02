@@ -339,8 +339,10 @@ config pointing at `http://127.0.0.1:8080/v1`.
    spent guessing the test command.
 
 5–7 come from SoulForge (ProxySoul's coding harness), which does the same against cloud API
-costs. Tested 2026-12-02 with pi 1.6.0 on the Mac against a scripted fake model server; not
-yet tried in the containers with real dotnet, pnpm or pytest, or with Bonsai.
+costs. Tested 2026-12-02 with pi 1.6.0 on the Mac against a scripted fake model server, then
+in a real run with Bonsai in the container (a Python repo): `project` ran pytest right on the
+first call (196 tests). That run read nothing twice and every output was under 40 lines, so
+5 and 6 have not yet fired on a real run; real dotnet and pnpm are untried.
 
 A real knowledge graph was considered and skipped: the questions the agent asks
 ("where is X", "show me X", "who calls X") are answered directly by the tools in 2.
