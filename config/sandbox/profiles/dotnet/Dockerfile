@@ -49,7 +49,7 @@ RUN useradd -m pi && git config --system --add safe.directory /work \
 # No telemetry ping (it would be refused anyway).
 ARG SOULFORGE_VERSION=2.20.25
 RUN HOME=/home/pi npm install -g --cache /tmp/npm-cache --allow-scripts=@proxysoul/soulforge @proxysoul/soulforge@$SOULFORGE_VERSION && rm -rf /tmp/npm-cache \
- && mkdir -p /home/pi/.soulforge/sessions && chown -R pi /home/pi/.soulforge
+ && mkdir -p /home/pi/.soulforge && chown -R pi /home/pi/.soulforge
 ENV SOULFORGE_TELEMETRY=0 DO_NOT_TRACK=1 SOULFORGE_NO_PROMPT=1
 USER pi
 WORKDIR /work

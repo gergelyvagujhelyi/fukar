@@ -126,7 +126,8 @@ $(cat "profiles/$PROFILE/repo-map.md")"
 
 # pi gets the rules as arguments. SoulForge gets them in SF_RULES (entry.sh writes them to its
 # global instruction file), its config (soulforge/config.json: the model server, no telemetry,
-# web search or helper agents) and its sessions folder.
+# web search or helper agents) and the profile's sessions folder: SoulForge keeps sessions in the
+# project's .soulforge/sessions, which would go with the throwaway copy or volume.
 if [ "$AGENT" = pi ]; then
   set -- $PI_DEFAULTS --append-system-prompt "$PI_RULES" "$@"
 fi
@@ -146,9 +147,13 @@ else
 fi
 if [ "$AGENT" = soulforge ]; then
   export SF_RULES=$PI_RULES
-  mkdir -p soulforge/sessions
+  # Per profile; another clone (PI_REPO) gets its own folder, so sessions about one codebase
+  # don't show up for another.
+  SESSIONS=soulforge/sessions/$PROFILE
+  [ -n "$PI_REPO" ] && SESSIONS="$SESSIONS-$(basename "$REPO_DIR")"
+  mkdir -p "$SESSIONS"
   set -- -e SF_RULES -v "$PWD/soulforge/config.json:/opt/soulforge/config.json:ro" \
-    -v "$PWD/soulforge/sessions:/home/pi/.soulforge/sessions" "$@"
+    -v "$PWD/$SESSIONS:/work/.soulforge/sessions" "$@"
 else
   set -- -v "$PWD/pi-agent:/home/pi/.pi/agent" "$@"
 fi

@@ -53,7 +53,7 @@ What's where:
   runs ruled out; curated by hand, pi can't change it; `run.sh` starts an empty one),
   `repo-map.md` (generated at each start)
 - `pi-agent/`: pi's config, extensions and session logs (shared by all profiles)
-- `soulforge/`: SoulForge's config (`config.json`) and its sessions (`sessions/`)
+- `soulforge/`: SoulForge's config (`config.json`) and its sessions (`sessions/<profile>/`)
 - `codenav/`: the code navigation tools
 - `repos/` clones, `cache/` package caches, `out/` reports
 
@@ -116,7 +116,12 @@ and no tools a review has no use for (memory, plan, git, the rename/move refacto
   `REVIEW_COPY=0`, whose clone pi sees read-only), and a `.soulforge/` already in the clone
   isn't copied. In write mode `.soulforge/` is a throwaway volume: its contents never reach
   the clone, but the clone gets an empty `.soulforge/` folder (git doesn't list empty folders).
-- Sessions: `soulforge/sessions/`; resume with `--session <id>`.
+- Sessions: kept per profile in `soulforge/sessions/<profile>/` (mounted where SoulForge keeps
+  them, the project's `.soulforge/sessions`); with `PI_REPO`, in `<profile>-<clone folder>/`. In the TUI, Ctrl+P lists them; or start with
+  `--session <id>`. A `--headless` run saves only with `--save-session` and prints the id.
+- Thinking: `medium` (`"effort": "medium"` in the provider's `reasoning` block in
+  `soulforge/config.json`; pi's `--thinking` has no SoulForge equivalent here). For a hard area, set `"xhigh"` there: Bonsai
+  knows only these two. Every SoulForge run reads that file.
 
 pi's logs: `pi-agent/sessions/--work--/*.jsonl`
 Proxy log (what was allowed/refused): `docker logs pi-egress-proxy`
