@@ -232,7 +232,9 @@ from when you made it, so it doesn't get what was added since. For SoulForge
 (`PI_AGENT=soulforge` says "SoulForge isn't in this image" otherwise): copy the two
 SoulForge blocks from `profiles/dotnet/Dockerfile` (or `profiles/ts/Dockerfile`) into
 `profiles/$NAME/Dockerfile` at the same places: the one with `BUN_VERSION` after the pi
-install, the one with `SOULFORGE_VERSION` after `useradd`. Or start again from the template:
+install, the one with `SOULFORGE_VERSION` after `useradd`, and add `/work/.soulforge` to the
+`mkdir -p` and `chown pi` of the `useradd` line, and the `/etc/gitexclude` line after it
+(write mode needs both). Or start again from the template:
 `cp profiles/$TEMPLATE/Dockerfile profiles/$NAME/` (if you hadn't changed yours). A profile
 whose language has no language server in the image (Kotlin, Python, ...) still works:
 SoulForge parses the code itself, only `navigate` has less to go on; for Python, add

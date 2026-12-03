@@ -39,8 +39,11 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_CLI_WORKLOAD_UPDATE_NOT
     DOTNET_GENERATE_ASPNET_CERTIFICATE=false NUGET_CERT_REVOCATION_MODE=offline \
     MSBUILDDISABLENODEREUSE=1
 
+# /work/.soulforge exists so the throwaway volume run.sh puts there (SoulForge, write mode) is pi's.
+# git ignores .soulforge everywhere: otherwise SoulForge adds it to the repository's .gitignore.
 RUN useradd -m pi && git config --system --add safe.directory /work \
- && mkdir -p /work && chown pi /work
+ && printf '.soulforge\n' > /etc/gitexclude && git config --system core.excludesFile /etc/gitexclude \
+ && mkdir -p /work/.soulforge && chown pi /work /work/.soulforge
 
 # SoulForge, installed with HOME=/home/pi: its install puts native libraries in ~/.soulforge.
 # No telemetry ping (it would be refused anyway).

@@ -35,10 +35,14 @@ ENV CI=true NODE_USE_ENV_PROXY=1 \
     npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false \
     PUPPETEER_SKIP_DOWNLOAD=1 CYPRESS_INSTALL_BINARY=0 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
-# node:*-slim already has a user "node" (uid 1000); pi gets its own. /work/node_modules exists
-# so the throwaway volume run.sh puts there in write mode (MASK_DIRS) is pi's, not root's.
+# node:*-slim already has a user "node" (uid 1000); pi gets its own. /work/node_modules and
+# /work/.soulforge exist so the throwaway volumes run.sh puts there in write mode (MASK_DIRS,
+# SoulForge's index) are pi's, not root's. git ignores .soulforge everywhere: otherwise
+# SoulForge adds it to the repository's .gitignore.
 RUN useradd -m pi && git config --system --add safe.directory /work \
- && mkdir -p /work/node_modules /home/pi/.cache && chown pi /work /work/node_modules /home/pi/.cache
+ && printf '.soulforge\n' > /etc/gitexclude && git config --system core.excludesFile /etc/gitexclude \
+ && mkdir -p /work/node_modules /work/.soulforge /home/pi/.cache \
+ && chown pi /work /work/node_modules /work/.soulforge /home/pi/.cache
 
 # SoulForge, installed with HOME=/home/pi: its install puts native libraries in ~/.soulforge.
 # No telemetry ping (it would be refused anyway).

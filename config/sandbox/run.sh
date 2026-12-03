@@ -105,7 +105,9 @@ docker run --rm --network none -v "$REPO_DIR:/work:ro" -v "$PWD/codenav:/opt/cod
 # --headless runs offer only its core tools, without navigate).
 PI_DEFAULTS='--tools +grep,+find,+ls'
 if [ "$AGENT" = soulforge ]; then
-  NAV='Before reading a whole source file, read only what you need: one function with read (files: [{path, target: "function", name}]) or a line range; the soul map above shows where symbols are. To see who calls something, use navigate(action: "references", symbol) if you have it, otherwise grep. The project tool here takes action and cwd, with no path or filter: to run one test, run its command with shell.'
+  NAV='Before reading a whole source file, read only what you need: one function with read (files: [{path, target: "function", name}]) or a line range; the soul map above shows where symbols are. To see who calls something, use navigate(action: "references", symbol) if you have it, otherwise grep. The project tool takes action and cwd, with no path or filter: to run one test, run its command with shell.'
+  # The profile's TOOLS gives pi's project(action: ..., path, filter): SoulForge's is (action, cwd).
+  TOOLS=$(printf '%s' "$TOOLS" | sed -E 's/project\((action: [^,)]*), path, filter\)/project(\1, cwd)/g')
 else
   NAV='Before reading a whole source file, use outline(file) and read single functions with show(name); use callers(name) to see who calls something.'
 fi

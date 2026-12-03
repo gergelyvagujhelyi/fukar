@@ -320,6 +320,7 @@ instead of pi: same sandbox, model, rules, project notes and repo map. pi stays 
     temperature 0 and 64000, and greedy decoding loops a 2-bit thinking model.
   - No parallel helper agents (`dispatch` off), no desloppify or verify passes, no LLM
     summaries: the model server has one slot, so each would evict the other's cache.
+    (`maxConcurrentAgents` stays at 2, SoulForge's minimum; with `dispatch` off it starts none.)
   - All tools sent from the start (`request_tools` off): loading tools on demand changes the
     tool list mid-session, which would make Bonsai read the whole conversation again.
   - Off, for a review: `memory` (it lives in the throwaway copy; `PROJECT_NOTES.md` does this),
@@ -327,14 +328,18 @@ instead of pi: same sandbox, model, rules, project notes and repo map. pi stays 
     web search and page fetch. Telemetry off (it would be refused anyway).
 - **Its index** (`.soulforge/` in the project, a SQLite database) must be writable, or it
   stops at start. So in review mode it always works on the throwaway copy, even for a profile
-  that gives pi the clone read-only (`REVIEW_COPY=0`); in write mode `.soulforge/` is a
-  throwaway volume. The clone gets nothing of it.
+  that gives pi the clone read-only (`REVIEW_COPY=0`), and a `.soulforge/` in the clone isn't
+  copied. In write mode `.soulforge/` is a throwaway volume (the images make that folder pi's):
+  only an empty `.soulforge/` folder stays in the clone. SoulForge adds `.soulforge` to a
+  repository's `.gitignore` unless git ignores it already, so the images' git does
+  (`core.excludesFile`): the clone's `.gitignore` stays as it is.
 - **Rules:** `run.sh` passes the same rules as pi's (with SoulForge's tool names in the
-  navigation line), which `entry.sh` writes to `~/.soulforge/SOULFORGE.md`, its global
+  navigation line, and its `project(action, cwd)` instead of pi's `project(action, path, filter)`), which `entry.sh` writes to `~/.soulforge/SOULFORGE.md`, its global
   instruction file.
 - **TUI or headless:** the TUI takes no task as an argument: type it there. `--headless "<task>"`
   runs one task, but SoulForge's headless mode ignores the configured tool list and offers
-  only its 8 core tools (no `soul_*`, `navigate` or `analyze`).
+  only its 8 core tools (read, edit_file, multi_edit, grep, glob, shell, project, memory; no
+  `soul_*`, `navigate` or `analyze`).
 
 Tested 2026-12-03 on a small TypeScript project with a planted bug (`subtotal` ignoring
 `qty`; its tests passed), headless, through `run.sh`: install through the proxy, `project`

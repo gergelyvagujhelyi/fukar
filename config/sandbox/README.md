@@ -105,15 +105,17 @@ and no tools a review has no use for (memory, plan, git, the rename/move refacto
     PI_AGENT=soulforge ./run.sh myapi --headless "<task>" # no TUI, one task (core tools only)
 
 - The TUI takes no task as an argument. `--headless` does, but SoulForge's headless mode
-  ignores the config's tool list and offers only its 8 core tools (read, edit, grep, glob,
-  shell, project, memory): no `soul_*` or `navigate`.
+  ignores the config's tool list and offers only its 8 core tools (read, edit_file,
+  multi_edit, grep, glob, shell, project, and memory, which the config turns off for the TUI):
+  no `soul_*` or `navigate`.
 - Its first request is big: measured 13,500 tokens with `--headless` (its system prompt, soul map
   and 8 tools, plus the rules, notes and map), read in 5 minutes; the TUI's 22 tools add ~5k.
   Once per session: later steps keep the model server's cache and read only what's new.
 - It keeps its index and memory in the project's `.soulforge/` and stops if it can't write
   there. In review mode it always works on the throwaway copy (also for a profile with
-  `REVIEW_COPY=0`, whose clone pi sees read-only); in write mode `.soulforge/` is a throwaway
-  volume. Either way nothing of it lands in the clone.
+  `REVIEW_COPY=0`, whose clone pi sees read-only), and a `.soulforge/` already in the clone
+  isn't copied. In write mode `.soulforge/` is a throwaway volume: its contents never reach
+  the clone, but the clone gets an empty `.soulforge/` folder (git doesn't list empty folders).
 - Sessions: `soulforge/sessions/`; resume with `--session <id>`.
 
 pi's logs: `pi-agent/sessions/--work--/*.jsonl`
