@@ -246,7 +246,9 @@ but a few things stay behind. In this order:
 2. **Check each finding** (step 10): read `out/$NAME/FINDINGS.md`, rerun its failing test in
    the sandbox (`PI_SHELL=1 ./run.sh $NAME`, so Docker is still needed here) and read the code.
 3. **Keep what you want.** The next run writes a new `FINDINGS.md` over this one and adds to
-   `out/$NAME/tests/`, and it sees everything in `out/$NAME/`. So keep a copy outside it:
+   `out/$NAME/tests/`, and it sees everything in `out/$NAME/`. So keep a copy outside it,
+   after checking with `ls -l out/$NAME` that the report is this run's (a run stopped early
+   may have written none, and the one there is then an older run's):
    ```sh
    D=out/archive/$NAME-$(date +%Y-%m-%d-%H%M); mkdir -p "$D"
    cp -R out/$NAME/FINDINGS.md out/$NAME/tests "$D/" 2>/dev/null; ls "$D"
