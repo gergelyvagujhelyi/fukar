@@ -20,7 +20,10 @@ Network (internal Docker network `pi-internal`, no direct way out):
   `proxy.internal:8888`. Everything else is refused: GitHub, the project's own servers, the
   Mac, the LAN. `run.sh` rebuilds and restarts the proxy when the list (or the profile) changes.
 
-**A new project:** copy the closest template and name it after the repository:
+**A new project:** `./new-project.sh` does it all, asking as it goes: it clones the
+repository into `repos/<name>`, picks the template from what's in it, makes the profile, lets
+you type its `OVERVIEW.md`, runs `./check.sh` and offers the first start. By hand: copy the
+closest template and name it after the repository:
 
     cp -R profiles/dotnet profiles/myapi          # or profiles/ts for a frontend
     # in profiles/myapi/profile.sh: REPO=repos/myapi, IMAGE=pi-sandbox-myapi
@@ -45,7 +48,7 @@ Then:
 
 What's where:
 - `run.sh`, `check.sh`, `entry.sh` (the containers' entry: the throwaway copy, the profile's
-  setup such as installing dependencies, then pi)
+  setup such as installing dependencies, then pi), `new-project.sh` (a new profile, interactively)
 - `rules/review.md`: pi's rules, with `{{...}}` filled from the profile
 - `profiles/<name>/`: `profile.sh` (clone, image, cache, rule values, build/prepare/check
   steps), `Dockerfile`, `allow.txt`, optionally `map.py` (the profile's own repo map instead

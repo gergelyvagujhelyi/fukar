@@ -15,7 +15,7 @@ SB=config/sandbox
 
 rm -rf "$SB"
 mkdir -p "$SB/egress" "$SB/codenav" "$SB/rules" "$SB/pi-agent/extensions" "$SB/soulforge" config/model-server config/host-pi
-cp "$SANDBOX/run.sh" "$SANDBOX/check.sh" "$SANDBOX/entry.sh" "$SANDBOX/README.md" "$SANDBOX/.gitignore" "$SB/"
+cp "$SANDBOX/run.sh" "$SANDBOX/check.sh" "$SANDBOX/entry.sh" "$SANDBOX/new-project.sh" "$SANDBOX/README.md" "$SANDBOX/.gitignore" "$SB/"
 cp "$SANDBOX/egress/Dockerfile" "$SANDBOX/egress/tinyproxy.conf" "$SB/egress/"
 cp "$SANDBOX/rules/"*.md "$SB/rules/"
 cp "$SANDBOX/codenav/codenav.py" "$SB/codenav/"
