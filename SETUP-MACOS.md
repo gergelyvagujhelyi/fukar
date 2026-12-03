@@ -6,6 +6,8 @@ sandbox can run instead of pi, comes with the same setup: step 10a. Every comman
 pasted into Terminal as it is; lines starting with `#` are comments.
 
 If something fails, `./check.sh <profile>` (step 8) says what's missing and how to fix it.
+Steps 6–9 (a profile for your repository) can also run as one script that asks as it goes:
+`./new-project.sh`, after step 5.
 
 ---
 
@@ -99,7 +101,20 @@ From here on, all commands run in `~/git/pi-sandbox`.
 
 ## 6. A profile for your repository
 
-One profile per repository, named after it. Pick the template: `dotnet` for a .NET (C#)
+**The quick way:** let the script do steps 6–9, asking as it goes:
+
+```sh
+./new-project.sh
+```
+
+It asks for the repository (its clone URL, or the path of a checkout on this Mac) and a
+name. It clones the repository into `repos/<name>`, picks the template from what's in it
+(`.csproj` files: dotnet; a `package.json`: ts), makes the profile, lets you type the
+overview (step 7), runs `./check.sh` and offers the first start (step 9). It never
+overwrites anything: it refuses a name that's already a profile, and reuses an existing
+clone only if it's of the same repository. Then go on with step 10.
+
+**By hand:** one profile per repository, named after it. Pick the template: `dotnet` for a .NET (C#)
 backend, `ts` for a TypeScript/JavaScript frontend. Set the two names, then paste the rest:
 
 ```sh

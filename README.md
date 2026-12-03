@@ -206,10 +206,11 @@ map), a hand-written `OVERVIEW.md` and `PROJECT_NOTES.md`. Shared: the model ser
 proxies, pi's config, `rules/review.md` (the rules, with `{{...}}` from the profile),
 `codenav/` and `check.sh`. `./run.sh <profile>` (or `PI_PROFILE`); one profile runs at a time.
 
-For a new repository, copy the closest template (`cp -R profiles/dotnet profiles/<name>`, or
-`profiles/ts`), set `REPO` and `IMAGE` in its `profile.sh`, clone the repository there,
-write `OVERVIEW.md` (10-30 lines: what the system does, its layers) and run
-`./check.sh <name>`. Notes are per project, so one profile per repository.
+For a new repository, `./new-project.sh` asks for the repository, clones it, picks the
+template, makes the profile, takes the overview and runs the check. By hand: copy the closest
+template (`cp -R profiles/dotnet profiles/<name>`, or `profiles/ts`), set `REPO` and `IMAGE`
+in its `profile.sh`, clone the repository there, write `OVERVIEW.md` (10-30 lines: what the
+system does, its layers) and run `./check.sh <name>`. Notes are per project, so one profile per repository.
 `PI_REPO=<path>` points a run at another clone; `PI_SHELL=1` gives a shell in the sandbox
 instead of pi.
 
