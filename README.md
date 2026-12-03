@@ -423,7 +423,8 @@ and write /out/FINDINGS.md. If there is none, say what you checked. Then the nex
 - Afterwards: `cat out/myapi/FINDINGS.md` (and `out/myapi/tests/`), then **check every
   finding**: rerun its failing test yourself and read the code. A failing test proves the
   code doesn't do what the agent expected, not that the agent expected the right thing.
-- `~/bonsai/bonsai.sh stop` when done.
+- `~/bonsai/bonsai.sh stop` when done. Everything else to do after a run (reports, notes,
+  resetting the clone after write mode, what to clear now and then): SETUP-MACOS.md step 10b.
 
 **What the first real runs showed:** gpt-oss produced one real finding among many false
 ones. Bonsai ran the tests first, dropped false leads by itself, called a well-tested

@@ -42,6 +42,7 @@ Then:
     ./run.sh myapi -c             # continue the last session
     ./run.sh myapi --thinking medium     # Bonsai knows medium and xhigh (high = xhigh)
 
+    ~/bonsai/bonsai.sh stop       # after a run: frees ~11 GB (more: SETUP-MACOS.md step 10b)
     git -C repos/myapi status     # what pi changed (write mode)
     git -C repos/myapi -c core.hooksPath=/dev/null checkout . && git -C repos/myapi clean -fd   # reset
     git -C repos/myapi -c core.hooksPath=/dev/null pull                                          # update

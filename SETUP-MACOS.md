@@ -233,6 +233,40 @@ PI_AGENT=soulforge ./run.sh $NAME
   only with `--save-session` (it prints the id for `--session <id>`).
 - Reports go to `out/$NAME/` as with pi, and it reads the same `PROJECT_NOTES.md`.
 
+## 10b. After a run
+
+The agent's container is gone when it ends (and in review mode the throwaway copy with it),
+but a few things stay behind. In this order:
+
+1. **Free the memory.** The model server keeps ~11 GB until it's stopped:
+   ```sh
+   ~/bonsai/bonsai.sh stop
+   ```
+   Docker's VM keeps what it once used (up to its 4 GB) until Docker Desktop restarts: quit
+   Docker Desktop (whale icon > Quit) if you need that back too.
+2. **Read the results**, and check each finding (step 10): `out/$NAME/FINDINGS.md` and
+   `out/$NAME/tests/`. The next run writes a new `FINDINGS.md` over this one: keep a copy
+   if you want it, e.g. `cp out/$NAME/FINDINGS.md out/$NAME/FINDINGS-$(date +%F).md`.
+3. **Note what was ruled out** in `profiles/$NAME/PROJECT_NOTES.md`, one line each with the
+   reason; the report's "Notes for next time" suggests entries. The next run reads it.
+4. **After write mode only** (`PI_WRITE=1`; review mode never changes the clone): see what
+   the agent changed, keep what you want, then put the clone back:
+   ```sh
+   git -C repos/$NAME status
+   git -C repos/$NAME -c core.hooksPath=/dev/null checkout . && git -C repos/$NAME clean -fd
+   ```
+   (`clean -fd` deletes the files the agent added; with SoulForge it also removes the empty
+   `.soulforge/` folder it leaves.)
+
+Now and then, not after every run (all of it is recreated when needed):
+```sh
+du -sh pi-agent/sessions soulforge/sessions cache out     # what takes space
+rm -rf pi-agent/sessions/*            # pi's sessions, all profiles (./run.sh -c needs the last)
+rm -rf soulforge/sessions/$NAME       # SoulForge's sessions for this profile
+rm -rf cache/<the profile's CACHE_DIR, e.g. dotnet-nuget>   # packages: the next run downloads them
+docker rm -f pi-llama-proxy pi-egress-proxy               # the two small proxies; run.sh restarts them
+```
+
 ## 11. Day to day
 
 ```sh
