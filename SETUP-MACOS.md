@@ -204,10 +204,18 @@ PI_AGENT=soulforge ./run.sh $NAME
 - Its first answer takes longer than pi's: it starts with ~18k tokens of instructions and
   tools, about 7 minutes of reading for the model. After that, each step reads only what's
   new, as with pi.
-- `/quit` (or Ctrl+C) ends it, Ctrl+X stops an answer, Ctrl+P lists earlier sessions.
+- `/quit` (or Ctrl+C) ends it, Ctrl+X stops an answer.
+- **Continue an earlier session:** Ctrl+P in its window lists this profile's sessions; pick
+  one. Or start with its id: `PI_AGENT=soulforge ./run.sh $NAME --session <id>`. They're kept
+  in `soulforge/sessions/$NAME/`.
+- **Thinking harder:** pi's `--thinking` doesn't apply. SoulForge thinks at `medium`, set in
+  `soulforge/config.json`: change `"effort": "medium"` to `"effort": "xhigh"` there for a
+  hard area (the model knows only these two), and back afterwards. Every SoulForge run reads
+  it; xhigh replies take longer.
 - Without the window, one task: `PI_AGENT=soulforge ./run.sh $NAME --headless "<task>"`.
   That mode has only SoulForge's basic tools (read, edit, search, shell, tests), not its
-  code-intelligence ones (`soul_*`, `navigate`), so prefer the window.
+  code-intelligence ones (`soul_*`, `navigate`), so prefer the window. It saves the session
+  only with `--save-session` (it prints the id for `--session <id>`).
 - Reports go to `out/$NAME/` as with pi, and it reads the same `PROJECT_NOTES.md`.
 
 ## 11. Day to day
@@ -216,10 +224,11 @@ PI_AGENT=soulforge ./run.sh $NAME
 cd ~/git/pi-sandbox
 export PI_PROFILE=billing-api            # then ./run.sh and ./check.sh need no name
 git -C repos/billing-api -c core.hooksPath=/dev/null pull       # update pi's clone
-./run.sh -c                              # continue the last session
+./run.sh -c                              # continue pi's last session
 PI_WRITE=1 ./run.sh                      # write mode: pi may change the clone (not .git);
                                          # see what it did with: git -C repos/billing-api diff
 PI_AGENT=soulforge ./run.sh              # SoulForge instead of pi (step 10a); works with PI_WRITE too
+PI_AGENT=soulforge ./run.sh --session <id>   # continue a SoulForge session (or Ctrl+P in its window)
 ```
 
 A second repository: steps 6–8 again with another `NAME`. A newer version of this setup:

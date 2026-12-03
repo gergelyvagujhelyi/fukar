@@ -116,7 +116,12 @@ and no tools a review has no use for (memory, plan, git, the rename/move refacto
   `REVIEW_COPY=0`, whose clone pi sees read-only), and a `.soulforge/` already in the clone
   isn't copied. In write mode `.soulforge/` is a throwaway volume: its contents never reach
   the clone, but the clone gets an empty `.soulforge/` folder (git doesn't list empty folders).
-- Sessions: `soulforge/sessions/`; resume with `--session <id>`.
+- Sessions: kept per profile in `soulforge/sessions/<profile>/` (mounted where SoulForge keeps
+  them, the project's `.soulforge/sessions`). In the TUI, Ctrl+P lists them; or start with
+  `--session <id>`. A `--headless` run saves only with `--save-session` and prints the id.
+- Thinking: `medium` (`"reasoning": { "effort": "medium" }` in `soulforge/config.json`; pi's
+  `--thinking` has no SoulForge equivalent here). For a hard area, set `"xhigh"` there: Bonsai
+  knows only these two. Every SoulForge run reads that file.
 
 pi's logs: `pi-agent/sessions/--work--/*.jsonl`
 Proxy log (what was allowed/refused): `docker logs pi-egress-proxy`
