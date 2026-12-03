@@ -2,15 +2,16 @@
 
 *Fukar* is Hungarian for stingy: no API bills, no cloud, everything on a 24 GB Mac.
 
-How to run a coding agent ([pi](https://pi.dev)) with a local model on an Apple Silicon
-Mac with 24 GB of memory, sandboxed so it can't touch the rest of the Mac, and use it to
-hunt bugs in real repositories: a .NET backend or a TypeScript frontend, each through a
-profile. Set up and measured on an M4 MacBook Air (24 GB) in November 2026.
+How to run a coding agent ([pi](https://pi.dev), or [SoulForge](https://github.com/proxysoul/soulforge)
+instead) with a local model on an Apple Silicon Mac with 24 GB of memory, sandboxed so it
+can't touch the rest of the Mac, and use it to hunt bugs in real repositories: a .NET backend
+or a TypeScript frontend, each through a profile. Set up and measured on an M4 MacBook Air
+(24 GB) in November 2026.
 
 - **[`SETUP-MACOS.md`](SETUP-MACOS.md): step by step, from a new Mac to pi reviewing your
   repository.** Start here.
 - `README.md`: how it works and why: measurements, the model, the sandbox's design,
-  the profiles, pi's configuration.
+  the profiles, pi's configuration, SoulForge as the other agent (section 5a).
 - `config/`: copies of every config file and script (refresh with
   `scripts/sync-config.sh`). The live setup runs from `~/git/pi-sandbox`,
   `~/bonsai` and `~/.pi/agent`.
@@ -300,6 +301,55 @@ false leads.
 For pi directly on the Mac (outside the sandbox), `config/host-pi/` has the same model
 config pointing at `http://127.0.0.1:8080/v1`.
 
+### 5a. SoulForge instead of pi
+
+`PI_AGENT=soulforge ./run.sh <profile>` runs [SoulForge](https://github.com/proxysoul/soulforge)
+(proxySoul's coding agent, `@proxysoul/soulforge@2.20.25` from npm; Business Source License
+1.1, free for your own use; since renamed Empryo, whose v3 is closed and not used here)
+instead of pi: same sandbox, model, rules, project notes and repo map. pi stays the default.
+
+- **In the images:** Bun 1.3.14 (SoulForge runs on Bun), SoulForge, and the language server its
+  code intelligence uses, found on PATH: csharp-ls 0.28.0 (0.29 needs .NET 11) or
+  typescript-language-server. All installed while building: SoulForge's own installers
+  (language servers through Mason, Neovim) download from GitHub, which the proxy refuses.
+  Neovim isn't installed: it's an optional addon, for the TUI's editor panel only.
+- **Config** (`config/sandbox/soulforge/config.json`, copied fresh into the container each
+  run, since SoulForge rewrites it): Bonsai as a custom OpenAI-compatible provider, 128k
+  context, medium reasoning. Changed from SoulForge's defaults:
+  - `temperature: 1.0` and `max_tokens: 16384` (`reasoning.extraParams`): SoulForge sends
+    temperature 0 and 64000, and greedy decoding loops a 2-bit thinking model.
+  - No parallel helper agents (`dispatch` off), no desloppify or verify passes, no LLM
+    summaries: the model server has one slot, so each would evict the other's cache.
+    (`maxConcurrentAgents` stays at 2, SoulForge's minimum; with `dispatch` off it starts none.)
+  - All tools sent from the start (`request_tools` off): loading tools on demand changes the
+    tool list mid-session, which would make Bonsai read the whole conversation again.
+  - Off, for a review: `memory` (it lives in the throwaway copy; `PROJECT_NOTES.md` does this),
+    `plan`, `git` (`.git` is read-only; `shell` runs `git log`), the rename/move refactors,
+    web search and page fetch. Telemetry off (it would be refused anyway).
+- **Its index** (`.soulforge/` in the project, a SQLite database) must be writable, or it
+  stops at start. So in review mode it always works on the throwaway copy, even for a profile
+  that gives pi the clone read-only (`REVIEW_COPY=0`), and a `.soulforge/` in the clone isn't
+  copied. In write mode `.soulforge/` is a throwaway volume (the images make that folder pi's):
+  only an empty `.soulforge/` folder stays in the clone. SoulForge adds `.soulforge` to a
+  repository's `.gitignore` unless git ignores it already, so the images' git does
+  (`core.excludesFile`): the clone's `.gitignore` stays as it is.
+- **Rules:** `run.sh` passes the same rules as pi's (with SoulForge's tool names in the
+  navigation line, and its `project(action, cwd)` instead of pi's `project(action, path, filter)`), which `entry.sh` writes to `~/.soulforge/SOULFORGE.md`, its global
+  instruction file.
+- **TUI or headless:** the TUI takes no task as an argument: type it there. `--headless "<task>"`
+  runs one task, but SoulForge's headless mode ignores the configured tool list and offers
+  only its 8 core tools (read, edit_file, multi_edit, grep, glob, shell, project, memory; no
+  `soul_*`, `navigate` or `analyze`).
+
+Tested 2026-12-03 on a small TypeScript project with a planted bug (`subtotal` ignoring
+`qty`; its tests passed), headless, through `run.sh`: install through the proxy, `project`
+ran Vitest, a report in `/out/`, 4 steps in 9.4 minutes. Bonsai spotted the bug and, with no
+failing test, listed it as unproven, as the rules ask. The first request was 13,500 tokens,
+read in 5 minutes (44 tokens/s); every later step reused the server's cache. The TUI sends
+22 tools instead of 8 (~5k tokens more; measured against a fake server). Not yet tried: the TUI
+with Bonsai, a real repository, and whether `navigate` gets answers from csharp-ls or
+typescript-language-server in the container.
+
 ---
 
 ## 6. Making it read less (the speed-ups)
@@ -339,8 +389,8 @@ config pointing at `http://127.0.0.1:8080/v1`.
    timeout (30 min by default) or Esc. `npx` never downloads a missing tool. No more turns
    spent guessing the test command.
 
-5–7 come from SoulForge (ProxySoul's coding harness), which does the same against cloud API
-costs. Tested 2026-12-02 with pi 1.6.0 on the Mac against a scripted fake model server, then
+5–7 come from SoulForge (ProxySoul's coding harness, which can also run here instead of pi:
+section 5a), which does the same against cloud API costs. Tested 2026-12-02 with pi 1.6.0 on the Mac against a scripted fake model server, then
 in a real run with Bonsai in the container (a Python repo): `project` ran pytest right on the
 first call (196 tests). That run read nothing twice and every output was under 40 lines, so
 5 and 6 have not yet fired on a real run; real dotnet and pnpm are untried.
@@ -361,6 +411,8 @@ Use outline/show. If you find a bug, prove it with a failing test, run it,
 and write /out/FINDINGS.md. If there is none, say what you checked. Then the next area."
 ```
 - `/quit` ends pi (Esc only interrupts). One pi at a time.
+- With SoulForge (section 5a): `PI_AGENT=soulforge ./run.sh myapi`, then type the same task
+  in its window (`/quit` ends it, Ctrl+X interrupts). Reports land in the same place.
 - Afterwards: `cat out/myapi/FINDINGS.md` (and `out/myapi/tests/`), then **check every
   finding**: rerun its failing test yourself and read the code. A failing test proves the
   code doesn't do what the agent expected, not that the agent expected the right thing.
@@ -380,5 +432,6 @@ any of them:
 ```sh
 scripts/sync-config.sh && git diff
 ```
-It copies only configs, scripts and the template profiles: no clone, caches, logs, model,
-credentials, your own profiles, or any `OVERVIEW.md` / `PROJECT_NOTES.md`.
+It copies only configs, scripts and the template profiles (and SoulForge's
+`soulforge/config.json`): no clone, caches, logs, sessions, model, credentials, your own
+profiles, or any `OVERVIEW.md` / `PROJECT_NOTES.md`.

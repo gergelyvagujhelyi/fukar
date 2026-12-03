@@ -5,6 +5,8 @@
 #   PI_WRITE=1 ./run.sh <profile>       write mode: pi may edit the clone and add tests; .git stays read-only
 #   PI_REPO=<path> ./run.sh <profile>   another clone than the profile's REPO
 #   PI_SHELL=1 ./run.sh <profile>       a shell in the sandbox instead of pi (no model needed)
+#   PI_AGENT=soulforge ./run.sh <profile> [SoulForge arguments]   SoulForge instead of pi, same
+#                                       sandbox, model and rules; e.g. --headless "<task>" for no TUI
 # Review mode (default): pi can't change the clone (it's mounted read-only, or, for profiles
 # whose builds write into it, pi works on a throwaway copy). Reports go to out/<profile>/.
 # Network: the model server through pi-llama-proxy, and the profile's package servers (its
@@ -24,6 +26,14 @@ else
   exit 1
 fi
 . "profiles/$PROFILE/profile.sh"
+AGENT=${PI_AGENT:-pi}
+case $AGENT in pi|soulforge) ;; *) echo "PI_AGENT is pi (the default) or soulforge, not '$AGENT'" >&2; exit 1 ;; esac
+# SoulForge keeps its index and memory in the project's .soulforge/ and stops if it can't create
+# it, so it can't run on a read-only clone: in review mode it always gets the throwaway copy.
+if [ "$AGENT" = soulforge ] && [ "$PI_WRITE" != 1 ] && [ "$REVIEW_COPY" != 1 ]; then
+  REVIEW_COPY=1
+  WORK_NOTE='/work is a throwaway copy of the repository in review mode, deleted when the run ends'
+fi
 REPO_DIR=${PI_REPO:-$REPO}
 case $REPO_DIR in /*) ;; *) REPO_DIR=$PWD/$REPO_DIR ;; esac
 
@@ -90,12 +100,23 @@ docker run --rm --network none -v "$REPO_DIR:/work:ro" -v "$PWD/codenav:/opt/cod
 # results; pi suggests entries in its report but can't write the file: it isn't mounted),
 # then the repo map. gpt-oss:20b kept calling a "search" tool that wasn't there and ending its
 # turn early; pi's read-only grep/find/ls and the keep-going rule stay for any model.
+# {{NAV}}: how to read less with the agent's own tools (pi: the codenav extension; SoulForge: its
+# read and navigate tools; its project tool takes action and cwd but no path or filter, and
+# --headless runs offer only its core tools, without navigate).
 PI_DEFAULTS='--tools +grep,+find,+ls'
-PI_RULES=$(WORK_NOTE=$WORK_NOTE PROD_CODE=$PROD_CODE MAP_DESC=$MAP_DESC TOOLS=$TOOLS awk '
+if [ "$AGENT" = soulforge ]; then
+  NAV='Before reading a whole source file, read only what you need: one function with read (files: [{path, target: "function", name}]) or a line range; the soul map above shows where symbols are. To see who calls something, use navigate(action: "references", symbol) if you have it, otherwise grep. The project tool takes action and cwd, with no path or filter: to run one test, run its command with shell.'
+  # The profile's TOOLS gives pi's project(action: ..., path, filter): SoulForge's is (action, cwd).
+  TOOLS=$(printf '%s' "$TOOLS" | sed -E 's/project\((action: [^,)]*), path, filter\)/project(\1, cwd)/g')
+else
+  NAV='Before reading a whole source file, use outline(file) and read single functions with show(name); use callers(name) to see who calls something.'
+fi
+PI_RULES=$(WORK_NOTE=$WORK_NOTE PROD_CODE=$PROD_CODE MAP_DESC=$MAP_DESC TOOLS=$TOOLS NAV=$NAV awk '
   function fill(s, k, v,   i) { while ((i = index(s, k)) > 0) s = substr(s, 1, i - 1) v substr(s, i + length(k)); return s }
   { s = $0
     s = fill(s, "{{WORK_NOTE}}", ENVIRON["WORK_NOTE"]); s = fill(s, "{{PROD_CODE}}", ENVIRON["PROD_CODE"])
     s = fill(s, "{{MAP_DESC}}", ENVIRON["MAP_DESC"]); s = fill(s, "{{TOOLS}}", ENVIRON["TOOLS"])
+    s = fill(s, "{{NAV}}", ENVIRON["NAV"])
     print s }' rules/review.md)
 PI_RULES="$PI_RULES
 
@@ -103,16 +124,33 @@ $(cat "profiles/$PROFILE/PROJECT_NOTES.md" 2>/dev/null)
 
 $(cat "profiles/$PROFILE/repo-map.md")"
 
+# pi gets the rules as arguments. SoulForge gets them in SF_RULES (entry.sh writes them to its
+# global instruction file), its config (soulforge/config.json: the model server, no telemetry,
+# web search or helper agents) and its sessions folder.
+if [ "$AGENT" = pi ]; then
+  set -- $PI_DEFAULTS --append-system-prompt "$PI_RULES" "$@"
+fi
+
 if [ "$PI_WRITE" = 1 ]; then
   # MASK_DIRS (profile): folders of the clone hidden behind a throwaway volume, e.g. node_modules,
-  # so installing Linux packages doesn't replace the Mac's.
+  # so installing Linux packages doesn't replace the Mac's. SoulForge keeps its index and memory
+  # in the project's .soulforge/: a throwaway volume too, so nothing of it lands in the clone.
   MASKS=
+  [ "$AGENT" = soulforge ] && MASK_DIRS="${MASK_DIRS:-} .soulforge"
   for d in ${MASK_DIRS:-}; do MASKS="$MASKS --mount type=volume,dst=/work/$d"; done
-  set -- -v "$REPO_DIR:/work" -v "$REPO_DIR/.git:/work/.git:ro" $MASKS "$IMAGE" $PI_DEFAULTS --append-system-prompt "$PI_RULES" "$@"
+  set -- -v "$REPO_DIR:/work" -v "$REPO_DIR/.git:/work/.git:ro" $MASKS "$IMAGE" "$@"
 elif [ "$REVIEW_COPY" = 1 ]; then
-  set -- -v "$REPO_DIR:/src:ro" "$IMAGE" $PI_DEFAULTS --append-system-prompt "$PI_RULES" "$@"
+  set -- -v "$REPO_DIR:/src:ro" "$IMAGE" "$@"
 else
-  set -- -v "$REPO_DIR:/work:ro" "$IMAGE" $PI_DEFAULTS --append-system-prompt "$PI_RULES" "$@"
+  set -- -v "$REPO_DIR:/work:ro" "$IMAGE" "$@"
+fi
+if [ "$AGENT" = soulforge ]; then
+  export SF_RULES=$PI_RULES
+  mkdir -p soulforge/sessions
+  set -- -e SF_RULES -v "$PWD/soulforge/config.json:/opt/soulforge/config.json:ro" \
+    -v "$PWD/soulforge/sessions:/home/pi/.soulforge/sessions" "$@"
+else
+  set -- -v "$PWD/pi-agent:/home/pi/.pi/agent" "$@"
 fi
 
 exec docker run --rm -it --name pi-sandbox --network pi-internal \
@@ -121,8 +159,8 @@ exec docker run --rm -it --name pi-sandbox --network pi-internal \
   -e http_proxy=http://proxy.internal:8888 -e https_proxy=http://proxy.internal:8888 \
   -e NO_PROXY=localhost,127.0.0.1,llama.internal -e no_proxy=localhost,127.0.0.1,llama.internal \
   -e PI_SHELL="${PI_SHELL:-0}" -e PI_SETUP="${SETUP_CMD:-}" -e PI_SETUP_LABEL="${SETUP_LABEL:-}" \
+  -e PI_AGENT="$AGENT" \
   -v "$PWD/$OUT:/out" \
-  -v "$PWD/pi-agent:/home/pi/.pi/agent" \
   -v "$PWD/$CACHE_DIR:$CACHE_TARGET" \
   -v "$PWD/codenav:/opt/codenav:ro" \
   -v "$PWD/entry.sh:/opt/pi-entry.sh:ro" \

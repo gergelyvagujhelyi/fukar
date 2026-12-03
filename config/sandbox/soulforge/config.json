@@ -1,0 +1,48 @@
+{
+  "providers": [
+    {
+      "id": "bonsai",
+      "name": "Ternary Bonsai 2.5 27B",
+      "baseURL": "http://llama.internal:8080/v1",
+      "modelsAPI": false,
+      "models": [
+        { "id": "bonsai-2.5-27b", "name": "Ternary Bonsai 2.5 27B", "contextWindow": 131072 }
+      ],
+      "reasoning": { "effort": "medium", "extraParams": { "temperature": 1.0, "max_tokens": 16384 } }
+    }
+  ],
+  "defaultModel": "bonsai/bonsai-2.5-27b",
+  "taskRouter": {
+    "spark": "bonsai/bonsai-2.5-27b",
+    "ember": "bonsai/bonsai-2.5-27b",
+    "webSearch": null,
+    "desloppify": null,
+    "verify": null,
+    "compact": "bonsai/bonsai-2.5-27b",
+    "semantic": null,
+    "default": "bonsai/bonsai-2.5-27b",
+    "maxConcurrentAgents": 2
+  },
+  "agentFeatures": {
+    "desloppify": false,
+    "verifyEdits": false,
+    "tierRouting": false,
+    "agentSkills": false,
+    "onDemandTools": false
+  },
+  "disabledTools": [
+    "request_tools", "release_tools", "dispatch", "web_search", "fetch_page", "skills", "soul_vision", "editor",
+    "memory", "plan", "update_plan_step", "git", "refactor", "rename_symbol", "move_symbol", "rename_file"
+  ],
+  "instructionFiles": ["soulforge"],
+  "repoMapTokenBudget": 4000,
+  "semanticSummaries": "synthetic",
+  "webSearch": false,
+  "codeExecution": false,
+  "telemetry": false,
+  "telemetryNoticeShown": true,
+  "coAuthorCommits": false,
+  "onboardingComplete": true,
+  "addonsPromptShown": true,
+  "empryoAnnouncementDismissed": true
+}
