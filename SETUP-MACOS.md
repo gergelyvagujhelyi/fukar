@@ -209,9 +209,9 @@ PI_AGENT=soulforge ./run.sh $NAME
   one. Or start with its id: `PI_AGENT=soulforge ./run.sh $NAME --session <id>`. They're kept
   in `soulforge/sessions/$NAME/`.
 - **Thinking harder:** pi's `--thinking` doesn't apply. SoulForge thinks at `medium`, set in
-  `soulforge/config.json`: change `"effort": "medium"` to `"effort": "xhigh"` there for a
-  hard area (the model knows only these two), and back afterwards. Every SoulForge run reads
-  it; xhigh replies take longer.
+  `soulforge/config.json` (in the provider's `reasoning` block): change `"effort": "medium"`
+  to `"effort": "xhigh"` there for a hard area (the model knows only these two), and back
+  afterwards. Every SoulForge run reads it; xhigh replies take longer.
 - Without the window, one task: `PI_AGENT=soulforge ./run.sh $NAME --headless "<task>"`.
   That mode has only SoulForge's basic tools (read, edit, search, shell, tests), not its
   code-intelligence ones (`soul_*`, `navigate`), so prefer the window. It saves the session

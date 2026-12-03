@@ -147,9 +147,13 @@ else
 fi
 if [ "$AGENT" = soulforge ]; then
   export SF_RULES=$PI_RULES
-  mkdir -p "soulforge/sessions/$PROFILE"
+  # Per profile; another clone (PI_REPO) gets its own folder, so sessions about one codebase
+  # don't show up for another.
+  SESSIONS=soulforge/sessions/$PROFILE
+  [ -n "$PI_REPO" ] && SESSIONS="$SESSIONS-$(basename "$REPO_DIR")"
+  mkdir -p "$SESSIONS"
   set -- -e SF_RULES -v "$PWD/soulforge/config.json:/opt/soulforge/config.json:ro" \
-    -v "$PWD/soulforge/sessions/$PROFILE:/work/.soulforge/sessions" "$@"
+    -v "$PWD/$SESSIONS:/work/.soulforge/sessions" "$@"
 else
   set -- -v "$PWD/pi-agent:/home/pi/.pi/agent" "$@"
 fi

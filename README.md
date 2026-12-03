@@ -336,11 +336,12 @@ instead of pi: same sandbox, model, rules, project notes and repo map. pi stays 
 - **Rules:** `run.sh` passes the same rules as pi's (with SoulForge's tool names in the
   navigation line, and its `project(action, cwd)` instead of pi's `project(action, path, filter)`), which `entry.sh` writes to `~/.soulforge/SOULFORGE.md`, its global
   instruction file.
-- **Sessions** are kept per profile in `soulforge/sessions/<profile>/`, mounted at the
+- **Sessions** are kept per profile in `soulforge/sessions/<profile>/` (with `PI_REPO`:
+  `<profile>-<clone folder>/`), mounted at the
   project's `.soulforge/sessions`, where SoulForge keeps them (the rest of `.soulforge/` is
   thrown away with the copy or volume). Ctrl+P in the TUI, or `--session <id>`, continues one.
-- **Thinking level:** `medium`, set in the config (`reasoning.effort`); `xhigh` there for a hard
-  area. pi's `--thinking` has no SoulForge equivalent here.
+- **Thinking level:** `medium`, set in the config: `"effort"` in the bonsai provider's
+  `reasoning` block (next to `extraParams`); `xhigh` there for a hard area. pi's `--thinking` has no SoulForge equivalent here.
 - **TUI or headless:** the TUI takes no task as an argument: type it there. `--headless "<task>"`
   runs one task, but SoulForge's headless mode ignores the configured tool list and offers
   only its 8 core tools (read, edit_file, multi_edit, grep, glob, shell, project, memory; no
