@@ -233,6 +233,51 @@ PI_AGENT=soulforge ./run.sh $NAME
   only with `--save-session` (it prints the id for `--session <id>`).
 - Reports go to `out/$NAME/` as with pi, and it reads the same `PROJECT_NOTES.md`.
 
+## 10b. After a run
+
+The agent's container is gone when it ends (and in review mode the throwaway copy with it),
+but a few things stay behind. In this order:
+
+1. **Stop the model server**: it keeps ~11 GB until stopped, and checking findings doesn't
+   need it.
+   ```sh
+   ~/bonsai/bonsai.sh stop
+   ```
+2. **Check each finding** (step 10): read `out/$NAME/FINDINGS.md`, rerun its failing test in
+   the sandbox (`PI_SHELL=1 ./run.sh $NAME`, so Docker is still needed here) and read the code.
+3. **Keep what you want.** The next run writes a new `FINDINGS.md` over this one and adds to
+   `out/$NAME/tests/`, and it sees everything in `out/$NAME/`. So keep a copy outside it,
+   after checking with `ls -l out/$NAME` that the report is this run's (a run stopped early
+   may have written none, and the one there is then an older run's):
+   ```sh
+   D=out/archive/$NAME-$(date +%Y-%m-%d-%H%M); mkdir -p "$D"
+   cp -R out/$NAME/FINDINGS.md out/$NAME/tests "$D/" 2>/dev/null; ls "$D"
+   ```
+4. **Note what was ruled out** in `profiles/$NAME/PROJECT_NOTES.md`, one line each with the
+   reason; the report's "Notes for next time" suggests entries. The next run reads it.
+5. **After write mode only** (`PI_WRITE=1`; review mode never changes the clone): see what
+   the agent changed, keep what you want, then put the clone back:
+   ```sh
+   git -C repos/$NAME status
+   git -C repos/$NAME clean -nd       # what the next line would delete: every untracked file
+   git -C repos/$NAME -c core.hooksPath=/dev/null checkout . && git -C repos/$NAME clean -fd
+   ```
+   `clean -fd` deletes all untracked files, including any that were there before the run,
+   and keeps ignored ones, such as `bin/` and `obj/` from a build in write mode. With
+   SoulForge it also removes the empty `.soulforge/` folder it leaves.
+6. **Quit Docker Desktop** (whale icon > Quit) if you need its memory back: its VM keeps what
+   it once used, up to 4 GB, until it restarts.
+
+Now and then, not after every run, and only while no run is going (all of it is recreated
+when needed):
+```sh
+du -sh pi-agent/sessions soulforge/sessions cache out 2>/dev/null   # what takes space
+rm -rf pi-agent/sessions/*                  # pi's sessions, all profiles (./run.sh -c needs the last)
+rm -rf soulforge/sessions/$NAME soulforge/sessions/$NAME-*   # SoulForge's, this profile (and PI_REPO runs)
+( . profiles/$NAME/profile.sh && rm -rf "$CACHE_DIR" )      # its packages: the next run downloads them
+docker rm -f pi-llama-proxy pi-egress-proxy # the two small proxies; run.sh starts them again
+```
+
 ## 11. Day to day
 
 ```sh
