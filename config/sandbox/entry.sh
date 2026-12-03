@@ -4,7 +4,8 @@
 # it's copied to /work so builds and tests can write (bin/, obj/) and pi can add a test.
 # The copy lives only in this container: nothing reaches the clone on the Mac.
 # PI_SETUP: the profile's setup command, run in /work first. PI_SHELL=1 starts a shell
-# instead of pi (for looking around; no model needed).
+# instead of pi (for looking around; no model needed). PI_AGENT=soulforge starts SoulForge
+# instead of pi, with its config (/opt/soulforge/config.json) and the rules (SF_RULES).
 set -e
 if [ -d /src ]; then
   # Left out: build output (.NET bin/ obj/ TestResults/) and node_modules (the Mac's has macOS
@@ -27,5 +28,17 @@ if [ -n "$PI_SETUP" ]; then
 fi
 if [ "$PI_SHELL" = 1 ]; then
   exec bash
+fi
+if [ "$PI_AGENT" = soulforge ]; then
+  if ! command -v soulforge >/dev/null; then
+    echo "SoulForge isn't in this image: add it to the profile's Dockerfile (see profiles/dotnet/Dockerfile)." >&2
+    exit 1
+  fi
+  # A fresh copy each run: SoulForge rewrites its config.json, and the committed one stays as it is.
+  # The rules go in as a global instruction file (~/.soulforge/SOULFORGE.md).
+  cp /opt/soulforge/config.json "$HOME/.soulforge/config.json"
+  printf '%s\n' "$SF_RULES" > "$HOME/.soulforge/SOULFORGE.md"
+  unset SF_RULES
+  exec soulforge "$@"
 fi
 exec pi "$@"

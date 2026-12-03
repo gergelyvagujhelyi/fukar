@@ -17,4 +17,6 @@ repo-map.md
 /pi-agent/sessions/
 /pi-agent/auth.json
 /pi-agent/models-store.json
+/soulforge/*
+!/soulforge/config.json
 .DS_Store

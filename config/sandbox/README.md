@@ -1,7 +1,7 @@
 # pi sandbox
 
-pi runs in Docker and sees only one clone of a repository (a separate clone, without local
-secrets). What it works on, and with which tools, comes from a **profile** in `profiles/`,
+pi (or SoulForge instead, `PI_AGENT=soulforge`: below) runs in Docker and sees only one clone
+of a repository (a separate clone, without local secrets). What it works on, and with which tools, comes from a **profile** in `profiles/`,
 one per repository. Two templates come with it:
 
 | Template | For | Image | Review mode |
@@ -35,6 +35,7 @@ Then:
     PI_WRITE=1 ./run.sh myapi     # write mode: pi may edit/add files in the clone; .git read-only
     PI_REPO=~/src/other ./run.sh myapi   # another clone than the profile's
     PI_SHELL=1 ./run.sh myapi     # a shell in the sandbox instead of pi (no model needed)
+    PI_AGENT=soulforge ./run.sh myapi    # SoulForge instead of pi (below); same sandbox, model and rules
     ./run.sh myapi -c             # continue the last session
     ./run.sh myapi --thinking medium     # Bonsai knows medium and xhigh (high = xhigh)
 
@@ -52,6 +53,7 @@ What's where:
   runs ruled out; curated by hand, pi can't change it; `run.sh` starts an empty one),
   `repo-map.md` (generated at each start)
 - `pi-agent/`: pi's config, extensions and session logs (shared by all profiles)
+- `soulforge/`: SoulForge's config (`config.json`) and its sessions (`sessions/`)
 - `codenav/`: the code navigation tools
 - `repos/` clones, `cache/` package caches, `out/` reports
 
@@ -87,6 +89,32 @@ then `npm test` / `pnpm test` / `npx vitest run <file>` / `npx tsc --noEmit`. No
 Playwright, Cypress and Karma tests can't run. Caches in `cache/ts/`. In write mode the
 clone's `node_modules` is hidden behind a throwaway volume (`MASK_DIRS`), so the Mac's
 stays as it is. `check.sh` names a Node version, Bun or a registry the setup can't serve.
+
+**SoulForge instead of pi** (`PI_AGENT=soulforge`): SoulForge (proxySoul's coding agent,
+`@proxysoul/soulforge`, Business Source License: free for your own use) is in both images,
+with Bun and a language server (csharp-ls, typescript-language-server) for its code
+intelligence. It runs in the same sandbox, on the same model, with the same rules, project
+notes and repo map (in its global instruction file, `~/.soulforge/SOULFORGE.md` inside).
+`soulforge/config.json` points it at the model server and keeps it to what the sandbox and
+Bonsai can do: no telemetry, no web search, no helper agents in parallel (the model server has
+one slot: each would evict the other's cache), temperature 1.0 and 16384 output tokens like pi,
+and no tools a review has no use for (memory, plan, git, the rename/move refactors). Its
+`soul_*`, `navigate` and `analyze` tools, the soul map and its edit tools stay.
+
+    PI_AGENT=soulforge ./run.sh myapi                     # the TUI: type the task there
+    PI_AGENT=soulforge ./run.sh myapi --headless "<task>" # no TUI, one task (core tools only)
+
+- The TUI takes no task as an argument. `--headless` does, but SoulForge's headless mode
+  ignores the config's tool list and offers only its 8 core tools (read, edit, grep, glob,
+  shell, project, memory): no `soul_*` or `navigate`.
+- Its first request is big: measured 13,500 tokens with `--headless` (its system prompt, soul map
+  and 8 tools, plus the rules, notes and map), read in 5 minutes; the TUI's 22 tools add ~5k.
+  Once per session: later steps keep the model server's cache and read only what's new.
+- It keeps its index and memory in the project's `.soulforge/` and stops if it can't write
+  there. In review mode it always works on the throwaway copy (also for a profile with
+  `REVIEW_COPY=0`, whose clone pi sees read-only); in write mode `.soulforge/` is a throwaway
+  volume. Either way nothing of it lands in the clone.
+- Sessions: `soulforge/sessions/`; resume with `--session <id>`.
 
 pi's logs: `pi-agent/sessions/--work--/*.jsonl`
 Proxy log (what was allowed/refused): `docker logs pi-egress-proxy`

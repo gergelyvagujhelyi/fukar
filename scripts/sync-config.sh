@@ -14,7 +14,7 @@ TEMPLATES="dotnet ts"
 SB=config/sandbox
 
 rm -rf "$SB"
-mkdir -p "$SB/egress" "$SB/codenav" "$SB/rules" "$SB/pi-agent/extensions" config/model-server config/host-pi
+mkdir -p "$SB/egress" "$SB/codenav" "$SB/rules" "$SB/pi-agent/extensions" "$SB/soulforge" config/model-server config/host-pi
 cp "$SANDBOX/run.sh" "$SANDBOX/check.sh" "$SANDBOX/entry.sh" "$SANDBOX/README.md" "$SANDBOX/.gitignore" "$SB/"
 cp "$SANDBOX/egress/Dockerfile" "$SANDBOX/egress/tinyproxy.conf" "$SB/egress/"
 cp "$SANDBOX/rules/"*.md "$SB/rules/"
@@ -29,6 +29,7 @@ for name in $TEMPLATES; do
 done
 cp "$SANDBOX/pi-agent/models.json" "$SANDBOX/pi-agent/settings.json" "$SB/pi-agent/"
 cp "$SANDBOX"/pi-agent/extensions/*.ts "$SB/pi-agent/extensions/"
+cp "$SANDBOX/soulforge/config.json" "$SB/soulforge/"
 cp "$BONSAI/bonsai.sh" config/model-server/
 cp "$HOSTPI/models.json" "$HOSTPI/settings.json" config/host-pi/
 echo "copied; review with: git status && git diff"

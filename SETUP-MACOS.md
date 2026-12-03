@@ -1,7 +1,8 @@
 # Setting it up on a Mac, step by step
 
 From a Mac with nothing installed to pi reviewing one of your repositories. About an hour,
-most of it downloads (the model is 7.3 GB, an image a few GB). Every command is meant to be
+most of it downloads (the model is 7.3 GB, an image a few GB). SoulForge, the other agent the
+sandbox can run instead of pi, comes with the same setup: step 10a. Every command is meant to be
 pasted into Terminal as it is; lines starting with `#` are comments.
 
 If something fails, `./check.sh <profile>` (step 8) says what's missing and how to fix it.
@@ -189,6 +190,26 @@ Prove each one with a failing test and save it under /out/tests/. If there is no
   reason; the report ends with suggestions). pi reads it at every start and won't redo it.
 - When you're done for the day: `~/bonsai/bonsai.sh stop`.
 
+## 10a. Or let SoulForge review
+
+The same review with SoulForge (proxySoul's coding agent) instead of pi: same sandbox, model,
+rules, project notes and reports. It's already in the image; nothing more to install.
+
+```sh
+PI_AGENT=soulforge ./run.sh $NAME
+```
+
+- Its window (a TUI) opens: type the task there, the same kind as in step 10. It takes no
+  task on the command line.
+- Its first answer takes longer than pi's: it starts with ~18k tokens of instructions and
+  tools, about 7 minutes of reading for the model. After that, each step reads only what's
+  new, as with pi.
+- `/quit` (or Ctrl+C) ends it, Ctrl+X stops an answer, Ctrl+P lists earlier sessions.
+- Without the window, one task: `PI_AGENT=soulforge ./run.sh $NAME --headless "<task>"`.
+  That mode has only SoulForge's basic tools (read, edit, search, shell, tests), not its
+  code-intelligence ones (`soul_*`, `navigate`), so prefer the window.
+- Reports go to `out/$NAME/` as with pi, and it reads the same `PROJECT_NOTES.md`.
+
 ## 11. Day to day
 
 ```sh
@@ -198,11 +219,24 @@ git -C repos/billing-api -c core.hooksPath=/dev/null pull       # update pi's cl
 ./run.sh -c                              # continue the last session
 PI_WRITE=1 ./run.sh                      # write mode: pi may change the clone (not .git);
                                          # see what it did with: git -C repos/billing-api diff
+PI_AGENT=soulforge ./run.sh              # SoulForge instead of pi (step 10a); works with PI_WRITE too
 ```
 
 A second repository: steps 6–8 again with another `NAME`. A newer version of this setup:
 `git -C ~/git/fukar pull`, then copy `config/sandbox/.` over `~/git/pi-sandbox/`
-again (your profiles, clones, notes and reports aren't in it, so they stay).
+again (your profiles, clones, notes and reports aren't in it, so they stay). `run.sh`
+rebuilds the image when a Dockerfile changed.
+
+**Your own profiles and a newer setup:** a profile's `Dockerfile` is a copy of the template's
+from when you made it, so it doesn't get what was added since. For SoulForge
+(`PI_AGENT=soulforge` says "SoulForge isn't in this image" otherwise): copy the two
+SoulForge blocks from `profiles/dotnet/Dockerfile` (or `profiles/ts/Dockerfile`) into
+`profiles/$NAME/Dockerfile` at the same places: the one with `BUN_VERSION` after the pi
+install, the one with `SOULFORGE_VERSION` after `useradd`. Or start again from the template:
+`cp profiles/$TEMPLATE/Dockerfile profiles/$NAME/` (if you hadn't changed yours). A profile
+whose language has no language server in the image (Kotlin, Python, ...) still works:
+SoulForge parses the code itself, only `navigate` has less to go on; for Python, add
+`pyright@1` to the `npm install -g` line with `bun`.
 
 ## Known limits
 
@@ -215,6 +249,8 @@ again (your profiles, clones, notes and reports aren't in it, so they stay).
 - **Tests that need a database or other services** can't run; unit tests can.
 - **Frontends:** no browser, so no Playwright, Cypress or Karma tests; Vitest and Jest
   with jsdom or happy-dom work.
+- **SoulForge:** `--headless` runs get only its basic tools; its window gets them all. Its
+  editor panel stays empty (Neovim isn't installed: its plugins would come from GitHub).
 
 ## Removing it
 
