@@ -5,17 +5,26 @@
 # you write its OVERVIEW.md, runs ./check.sh and offers the first start.
 #   ./new-project.sh                 asks for everything
 #   ./new-project.sh <url or path>   starts with that repository
-# Nothing is overwritten: an existing profile stops it, an existing clone is reused.
+# Nothing is overwritten: an existing profile's name is refused; an existing clone of the same
+# repository is reused.
 set -e
+START=$PWD
 cd "$(dirname "$0")"
+# A PI_REPO or PI_WRITE left set in this shell would point the check and the first start at
+# another clone, or open it writable.
+unset PI_REPO PI_WRITE
 TEMPLATES="dotnet ts"
 
 case ${1:-} in -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 
-# ask "question" "default" -> the answer (the default when the answer is empty)
+die() { printf '%s\n' "$*" >&2; exit 1; }
+# ask "question" "default" -> the answer (the default when the answer is empty). At the end
+# of the input (Ctrl-D, or a pipe that ran out) it stops the script instead of asking forever.
 ask() {
   if [ -n "$2" ]; then printf '%s [%s]: ' "$1" "$2" >&2; else printf '%s: ' "$1" >&2; fi
-  IFS= read -r a || a=
+  if ! IFS= read -r a; then
+    [ -n "$a" ] || { printf '\n' >&2; return 1; }
+  fi
   [ -n "$a" ] || a=$2
   printf '%s' "$a"
 }
@@ -23,11 +32,11 @@ ask() {
 confirm() {
   if [ "$2" = y ]; then d='Y/n'; else d='y/N'; fi
   printf '%s [%s]: ' "$1" "$d" >&2
-  IFS= read -r a || a=
+  IFS= read -r a || [ -n "$a" ] || { printf '\n' >&2; die "$NOINPUT"; }
   [ -n "$a" ] || a=$2
   case $a in [yY]*) return 0 ;; *) return 1 ;; esac
 }
-die() { printf '%s\n' "$*" >&2; exit 1; }
+NOINPUT="No more input: stopped."
 say() { printf '\n== %s\n' "$*" >&2; }
 
 # --- 1. The repository ---------------------------------------------------------------------
@@ -35,22 +44,27 @@ say "The repository"
 echo "Its clone URL (https://... or git@...), or the path of a checkout on this Mac. Either way" >&2
 echo "the agent gets a fresh clone of its own, without your local files (.env and the like)." >&2
 URL=${1:-}
-while [ -z "$URL" ]; do URL=$(ask "Repository"); done
+while [ -z "$URL" ]; do URL=$(ask "Repository") || die "$NOINPUT"; done
 case $URL in '~/'*) URL=$HOME/${URL#??} ;; esac
 case $URL in *"'"*) die "A URL or path with a ' in it can't go into profile.sh." ;; esac
+# A relative path is relative to where you ran this, not to the sandbox folder.
+case $URL in /*|*://*|*@*:*) ;; *) [ -d "$START/$URL" ] && URL=$START/$URL ;; esac
 if [ -d "$URL" ]; then
-  URL=$(cd "$URL" && pwd)
+  URL=$(CDPATH= cd -- "$URL" && pwd -P)
   git -C "$URL" rev-parse --git-dir >/dev/null 2>&1 || die "$URL is a folder, but not a git repository."
+elif ! printf '%s' "$URL" | grep -Eq '^([a-z+]+://|[^/]+@[^/:]+:)'; then
+  die "$URL is neither a folder here nor a clone URL (https://..., ssh://..., git@host:...)."
 fi
 
 # --- 2. The profile's name -----------------------------------------------------------------
 say "The profile's name"
-echo "Lowercase letters, digits, - and _ (run.sh's argument, the image and the folder names)." >&2
-GUESS=$(basename "$URL" .git | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9_-]+/-/g; s/^[-_]+//; s/-+$//')
+echo "Lowercase letters and digits, joined by - or _ (run.sh's argument, the image and the" >&2
+echo "folder names; Docker's rules for image names)." >&2
+GUESS=$(basename "$URL" .git | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9_-]+/-/g; s/_{3,}/__/g; s/[-_]*-[-_]*/-/g; s/^[-_]+//; s/[-_]+$//')
 while :; do
-  NAME=$(ask "Profile name" "$GUESS")
-  if ! printf '%s' "$NAME" | grep -Eqx '[a-z0-9][a-z0-9_-]*'; then
-    echo "  '$NAME' won't do: lowercase letters, digits, - and _, starting with a letter or digit." >&2
+  NAME=$(ask "Profile name" "$GUESS") || die "$NOINPUT"
+  if ! printf '%s' "$NAME" | grep -Eqx '[a-z0-9]+((_|__|-+)[a-z0-9]+)*'; then
+    echo "  '$NAME' won't do: lowercase letters and digits, joined by - or _ (not at the start or end)." >&2
   elif printf ' %s ' "$TEMPLATES" | grep -q " $NAME "; then
     echo "  '$NAME' is a template's name: pick another." >&2
   elif [ -e "profiles/$NAME" ]; then
@@ -64,6 +78,13 @@ done
 say "The clone"
 CLONE=repos/$NAME
 if [ -d "$CLONE/.git" ]; then
+  # Only if it is a clone of the same repository: a leftover clone of another one would have
+  # the agent review the wrong code under this profile.
+  ORIGIN=$(git -C "$CLONE" remote get-url origin 2>/dev/null || true)
+  if [ "$ORIGIN" != "$URL" ]; then
+    die "$CLONE exists already, but it's a clone of ${ORIGIN:-a repository without an origin}, not $URL.
+Pick another name, or move $CLONE away, then run this again."
+  fi
   echo "$CLONE exists already ($(git -C "$CLONE" log -1 --format='%h, %cs' 2>/dev/null)): using it." >&2
 elif [ -e "$CLONE" ]; then
   die "$CLONE exists but isn't a git clone: move it away, then run this again."
@@ -94,7 +115,7 @@ fi
 echo "  dotnet  a .NET (C#) backend: .NET SDKs 10, 11 and 8, dotnet build/test" >&2
 echo "  ts      a TypeScript/JavaScript frontend: Node 24, npm/pnpm/yarn, Vitest/Jest (no browser)" >&2
 while :; do
-  TEMPLATE=$(ask "Template" "$GUESS")
+  TEMPLATE=$(ask "Template" "$GUESS") || die "$NOINPUT"
   printf ' %s ' "$TEMPLATES" | grep -q " $TEMPLATE " && [ -f "profiles/$TEMPLATE/profile.sh" ] && break
   echo "  dotnet or ts." >&2
 done
@@ -107,10 +128,11 @@ mkdir "profiles/$NAME"
 for f in profile.sh Dockerfile allow.txt map.py; do
   [ -f "profiles/$TEMPLATE/$f" ] && cp "profiles/$TEMPLATE/$f" "profiles/$NAME/"
 done
+# The URL is printed, not put through sub(): there an & would stand for the matched text.
 NAME=$NAME TEMPLATE=$TEMPLATE URL=$URL awk '
   /^REPO=/     { sub(/^REPO=[^ ]*/, "REPO=repos/" ENVIRON["NAME"]) }
   /^IMAGE=/    { sub(/^IMAGE=[^ ]*/, "IMAGE=pi-sandbox-" ENVIRON["NAME"]) }
-  /^REPO_URL=/ { sub(/^REPO_URL=[^ ]*/, "REPO_URL='\''" ENVIRON["URL"] "'\''") }
+  /^REPO_URL=/ { rest = $0; sub(/^REPO_URL=[^ ]*/, "", rest); print "REPO_URL='\''" ENVIRON["URL"] "'\''" rest; next }
   NR == 1      { sub(/Profile "[^"]*"/, "Profile \"" ENVIRON["NAME"] "\" (from the " ENVIRON["TEMPLATE"] " template)") }
   { print }' "profiles/$TEMPLATE/profile.sh" > "profiles/$NAME/profile.sh"
 grep -E '^(REPO|REPO_URL|IMAGE)=' "profiles/$NAME/profile.sh" | sed 's/  .*//; s/^/  /' >&2
@@ -125,13 +147,14 @@ OVERVIEW=profiles/$NAME/OVERVIEW.md
 if confirm "Write it now?" y; then
   echo "Type it below; a line with only a . ends it (an empty overview is skipped)." >&2
   : > "$OVERVIEW.tmp"
-  while IFS= read -r line; do
+  while IFS= read -r line || [ -n "$line" ]; do
     [ "$line" = . ] && break
     printf '%s\n' "$line" >> "$OVERVIEW.tmp"
   done
   if grep -q '[^[:space:]]' "$OVERVIEW.tmp"; then
     mv "$OVERVIEW.tmp" "$OVERVIEW"
-    echo "Saved: $OVERVIEW ($(wc -l < "$OVERVIEW" | tr -d ' ') lines; edit it any time)." >&2
+    N=$(wc -l < "$OVERVIEW" | tr -d ' '); [ "$N" = 1 ] && N="1 line" || N="$N lines"
+    echo "Saved: $OVERVIEW ($N; edit it any time)." >&2
   else
     echo "Skipped." >&2
   fi

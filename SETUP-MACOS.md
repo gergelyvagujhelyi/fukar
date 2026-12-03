@@ -111,8 +111,8 @@ It asks for the repository (its clone URL, or the path of a checkout on this Mac
 name. It clones the repository into `repos/<name>`, picks the template from what's in it
 (`.csproj` files: dotnet; a `package.json`: ts), makes the profile, lets you type the
 overview (step 7), runs `./check.sh` and offers the first start (step 9). It never
-overwrites anything: an existing profile stops it, an existing clone is reused. Then go on
-with step 10.
+overwrites anything: it refuses a name that's already a profile, and reuses an existing
+clone only if it's of the same repository. Then go on with step 10.
 
 **By hand:** one profile per repository, named after it. Pick the template: `dotnet` for a .NET (C#)
 backend, `ts` for a TypeScript/JavaScript frontend. Set the two names, then paste the rest:

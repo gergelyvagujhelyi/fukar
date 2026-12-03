@@ -15,7 +15,9 @@ SB=config/sandbox
 
 rm -rf "$SB"
 mkdir -p "$SB/egress" "$SB/codenav" "$SB/rules" "$SB/pi-agent/extensions" "$SB/soulforge" config/model-server config/host-pi
-cp "$SANDBOX/run.sh" "$SANDBOX/check.sh" "$SANDBOX/entry.sh" "$SANDBOX/new-project.sh" "$SANDBOX/README.md" "$SANDBOX/.gitignore" "$SB/"
+cp "$SANDBOX/run.sh" "$SANDBOX/check.sh" "$SANDBOX/entry.sh" "$SANDBOX/README.md" "$SANDBOX/.gitignore" "$SB/"
+# Newer than the rest: a live sandbox set up before it has none (the repository's copy stays).
+if [ -f "$SANDBOX/new-project.sh" ]; then cp "$SANDBOX/new-project.sh" "$SB/"; else git checkout -- "$SB/new-project.sh"; fi
 cp "$SANDBOX/egress/Dockerfile" "$SANDBOX/egress/tinyproxy.conf" "$SB/egress/"
 cp "$SANDBOX/rules/"*.md "$SB/rules/"
 cp "$SANDBOX/codenav/codenav.py" "$SB/codenav/"
