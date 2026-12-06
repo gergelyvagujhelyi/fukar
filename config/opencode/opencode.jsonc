@@ -12,14 +12,17 @@
 //   4. ~/bonsai/bonsai.sh start, then run opencode. /models switches to Bonsai if another
 //      model is selected. ~/bonsai/bonsai.sh stop afterwards frees ~11 GB.
 //
-// Not sandboxed: OpenCode runs on the Mac with your permissions and full network access.
-// Use a clone without secrets (.env files, keys) and keep its permission prompts on for
-// shell commands. README section 4 says why the other agents run in Docker.
+// Not sandboxed: OpenCode runs on the Mac with your permissions and full network access,
+// and by default it runs shell commands without asking. "permissions" below makes it ask
+// first for shell commands and for files outside the project; it still reads and writes
+// the project's files freely. Use a clone without secrets (.env files, keys). README
+// section 4 says why the other agents run in Docker.
 //
-// Written from OpenCode's docs and its schema (https://opencode.ai/config.json) in
-// December 2026; not yet run. It needs an OpenCode from then or later: older versions use
-// another format ("provider", "npm", "options", ...) and reject this one. If yours does,
-// update OpenCode.
+// Tested 2026-12-06 with OpenCode 2.4.5 on a base M4: the first step of the first session
+// reads OpenCode's prompt and tools (~7,600 tokens) in ~2.5-3 minutes; later steps, and
+// new sessions at the same effort, reuse the server's cache and start in seconds. Older
+// OpenCode versions use another config format ("provider", "npm", "options", ...) and
+// reject this one: update OpenCode if yours does.
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "bonsai/bonsai-2.5-27b",
@@ -61,15 +64,24 @@
           // medium into xhigh, which thinks longer at every step (README section 3).
           "body": { "temperature": 1.0, "top_p": 0.95, "reasoning_effort": "medium" },
           // For a hard area: pick this variant (/models, or bonsai/bonsai-2.5-27b#xhigh).
+          // Switching effort changes the start of the prompt, so the server reads the whole
+          // conversation again (minutes): pick it at the start of a session.
           "variants": [{ "id": "xhigh", "body": { "reasoning_effort": "xhigh" } }]
         }
       }
     }
   },
+  // Ask before shell commands and outside the project. The tool names are 2.4.5's
+  // ("shell", not "bash": a rule with an unknown name is silently ignored). In
+  // "opencode run" an asked command is refused; --auto approves it.
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "execute", "resource": "*", "effect": "ask" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" }
+  ],
   // The server has one slot and caches one conversation: any side call makes the next
-  // step read the whole conversation again (minutes). So no session titles from the
-  // model. If steps after the first are still slow, look for other side calls in
-  // OpenCode's log.
+  // step read the whole conversation again. OpenCode's title request alone made a
+  // one-line task take 240 s instead of 24 s, so no session titles from the model.
   "agents": {
     "title": { "disabled": true }
   }
