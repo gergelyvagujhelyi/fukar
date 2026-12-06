@@ -21,7 +21,6 @@ Structured programming in Dijkstra's sense: a reader should be able to check the
 - Use only sequence, selection, and loops. Put guard clauses at the top, then return at the end or from the branches of a final `if`/`switch`.
 - Express searches, filters, and aggregations with LINQ (`Any`, `All`, `First`, `Where`, `Select`, `Sum`) instead of hand-written loops. Use a plain loop for side effects and for `await`. A loop that must stop early goes in its own small method. That method may return from inside the loop, as the one exception to the return rule above.
 - Exceptions signal errors. Normal flow uses return values.
-- Await tasks instead of blocking on them with `.Result` or `.Wait()`, and use `async void` only for event handlers.
 - Write top-down: each method is a short list of steps at one level of abstraction. Keep computing apart from I/O, and keep dependencies pointing one way.
 - One meaning per variable, the smallest scope, no mutable static state.
 
