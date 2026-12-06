@@ -15,6 +15,9 @@ or a TypeScript frontend, each through a profile. Set up and measured on an M4 M
 - `config/`: copies of every config file and script (refresh with
   `scripts/sync-config.sh`). The live setup runs from `~/git/pi-sandbox`,
   `~/bonsai` and `~/.pi/agent`.
+- [`config/opencode/opencode.jsonc`](config/opencode/opencode.jsonc): Bonsai for
+  [OpenCode](https://opencode.ai), run on the Mac without the sandbox; how to set it up is
+  in the file.
 
 ---
 

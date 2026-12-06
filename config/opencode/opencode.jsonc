@@ -1,0 +1,66 @@
+// OpenCode (opencode.ai) with Bonsai, the local model server of SETUP-MACOS.md step 4.
+//
+// Setting it up on a Mac:
+//   1. SETUP-MACOS.md steps 0, 1, 3 and 4 (the Mac, git, this repository, the model server).
+//      Docker and the sandbox (steps 2 and 5-9) are only for pi and SoulForge: OpenCode
+//      doesn't use them.
+//   2. Install OpenCode (opencode.ai).
+//   3. Copy this file:
+//        mkdir -p ~/.config/opencode
+//        cp ~/git/fukar/config/opencode/opencode.jsonc ~/.config/opencode/
+//      (or into one project as opencode.jsonc, to use Bonsai only there)
+//   4. ~/bonsai/bonsai.sh start, then run opencode. /models switches to Bonsai if another
+//      model is selected. ~/bonsai/bonsai.sh stop afterwards frees ~11 GB.
+//
+// Not sandboxed: OpenCode runs on the Mac with your permissions and full network access.
+// Use a clone without secrets (.env files, keys) and keep its permission prompts on for
+// shell commands. README section 4 says why the other agents run in Docker.
+//
+// Written from OpenCode's docs and its schema (https://opencode.ai/config.json) in
+// December 2026; not yet run. Older OpenCode versions use the older format: "provider"
+// instead of "providers", "npm": "@ai-sdk/openai-compatible" instead of "package", and
+// "options" instead of "settings".
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "bonsai/bonsai-2.5-27b",
+  "providers": {
+    "bonsai": {
+      "name": "Bonsai (local)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        // Off: Bonsai reads ~50 tokens/s, so a big first prompt takes minutes before
+        // the reply starts, past OpenCode's default 5-minute wait.
+        "headerTimeout": false,
+        "chunkTimeout": false
+      },
+      "models": {
+        "bonsai-2.5-27b": {
+          "modelID": "bonsai-2.5-27b", // the --alias in bonsai.sh
+          "name": "Ternary Bonsai 2.5 27B",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"],
+            "temperature": true,
+            // The only efforts the server accepts; it turns any other into xhigh.
+            "reasoning": { "supported": true, "effort": ["medium", "xhigh"] }
+          },
+          // What the server runs (-c 131072); without it OpenCode assumes 200k and
+          // compacts too late.
+          "limit": { "context": 131072, "output": 16384 },
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "maxTokensField": "max_tokens"
+          },
+          // PrismML's sampling, as in bonsai.sh: temperature 0 makes this 2-bit thinking
+          // model loop, and some agents send 0.
+          "body": { "temperature": 1.0, "top_p": 0.95 }
+        }
+      }
+    }
+  }
+  // The server has one slot and caches one conversation: any side call (a session
+  // title, a summary) makes the next step read the whole conversation again. If steps
+  // after the first are slow, look for those.
+}
