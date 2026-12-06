@@ -8,7 +8,8 @@ How to work in this repository. Project facts come first, then the code-structur
 - Run the full test suite: `TODO`
 - Run a single test file or test: `TODO`
 - Typecheck: `TODO`
-- Lint and format: `TODO`
+- Lint and format check (reports only, changes no file): `TODO`
+- Format the files you changed: `TODO`
 - Build: `TODO`
 
 ## Project facts
@@ -34,8 +35,8 @@ The standard is structured programming in Dijkstra's sense: code built so that a
 
 ### Control flow
 
-- Build functions from three shapes only: sequence, selection (`if`, `switch`, `match`), and repetition (loops). Every block is entered at its top and left at its bottom.
-- Check preconditions first and return or raise there. After those guards, return only at the end of the function, or from the branches of one final `if`/`match` that is its last statement. Never return from inside a loop or from deeper nesting.
+- Build functions from three shapes only: sequence, selection (`if`, `switch`, `match`), and repetition (loops). Every block is entered at its top and left at its bottom, apart from the guard and search exits below.
+- Check preconditions first and return or raise there. After those guards, return only at the end of the function, or from the branches of one final `if`/`match` that is its last statement. Never return from inside a loop (except in a search, next rule) or from deeper nesting.
 - A loop's header says when it ends. Avoid `break` and `continue`; skip items by filtering what you iterate over. The one exception is a search: a function whose whole body is a single loop may return as soon as it has its answer.
 - No `goto` or labeled jumps, and no exceptions for ordinary control flow. An exception thrown to steer normal execution is a jump whose destination the reader cannot see.
 - If following these rules would take a flag variable or a contorted condition, extract a function instead.
@@ -89,7 +90,7 @@ Go through these in order every time. Skipping them is how unfinished work gets 
 1. Run the tests that cover what you changed, then the typecheck and lint commands above, and read the output. An error before the tests start is a failure to investigate, not a pass. If dependencies are missing, install them with the command above and run the check for real.
 2. When a check fails, fix the cause. If the same approach has failed twice, stop repeating it: re-read the error, question the assumption behind your fix, and try a different explanation.
 3. Re-read your whole diff the way a reviewer would. Check every function you wrote or changed against the Code structure rules. Then look for empty, null, and zero inputs, boundary values, error paths, callers you did not update, behavior you changed without meaning to, and anything unrelated to the task.
-4. Finish the whole request. Pause only when you are blocked, or when the next step is on the "Ask first" list below.
+4. Finish the whole request. Pause only when you are blocked, when the request has two reasonable readings that lead to different designs, or when the next step is on the "Ask first" list below.
 
 ## Report
 

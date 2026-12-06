@@ -3,8 +3,9 @@
 ## Commands
 
 - Install: `TODO`
-- Test (all, and a single file): `TODO`
-- Typecheck and lint: `TODO`
+- Test (all): `TODO`
+- Test (a single file): `TODO`
+- Typecheck and lint (check only, changes no file): `TODO`
 - Build: `TODO`
 
 ## Project facts
@@ -15,11 +16,11 @@
 
 ## Code structure
 
-Structured programming in Dijkstra's sense: a reader should be able to check the code by reading it top to bottom. This applies to code you write or change. Don't restructure older code uninvited, and don't lengthen a function that is already over a limit.
+Structured programming in Dijkstra's sense: a reader should be able to check the code by reading it top to bottom. This applies to code you write or substantially change. Don't restructure older code uninvited, and don't lengthen a function that is already over a limit.
 
-- One job per function, within 40 lines, 3 levels of nesting, and 4 parameters. Over a limit, extract a named function; never compress code or suppress the lint rule to fit.
+- One job per function, within 40 lines, 3 levels of nesting, and 4 parameters (limits for logic, not for data tables or declarative configuration). Over a limit, extract a named function; never compress code or suppress the lint rule to fit.
 - Use only sequence, selection, and loops. Put guard clauses at the top, then return at the end or from the branches of a final `if`/`match`.
-- A loop ends through its condition. Avoid `break` and `continue`, except in a small function that is nothing but a search loop. No `goto`, and no exceptions as control flow.
+- A loop ends through its condition. Avoid `break` and `continue`. The one exception is a search: a function whose whole body is a single loop may return as soon as it has its answer. No `goto`, and no exceptions as control flow.
 - If a rule would force a flag variable or a contorted condition, extract a function instead.
 - Write top-down: each function is a short list of steps at one level of abstraction. Keep computing apart from I/O, and keep dependencies pointing one way.
 - One meaning per variable, the smallest scope, no mutable global state.
