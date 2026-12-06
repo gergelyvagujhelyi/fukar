@@ -329,9 +329,11 @@ SoulForge parses the code itself, only `navigate` has less to go on; for Python,
    - reports, project notes and your profiles (`out/`, `profiles/`): copy them out;
    - pi's and SoulForge's sessions (`pi-agent/sessions`, `soulforge/sessions`): copy them
      too if you want them;
-   - changes to the live config (rules, pi's settings and extensions, `run.sh`, ...) not yet
-     brought back here: run `scripts/sync-config.sh` in this repository (README section 8);
-   - after write mode, any changes still in the clones (`git -C repos/$NAME status`).
+   - files of the setup you changed (rules, pi's settings and extensions, `run.sh`, ...):
+     copy them too. If you keep your own fork of this repository, `scripts/sync-config.sh`
+     brings them back into it instead (README section 8);
+   - after write mode, changes still in the clones. To see them, in every clone:
+     `for r in ~/git/pi-sandbox/repos/*/; do echo "$r"; git -C "$r" status --short; done`
    ```sh
    D=~/fukar-backup; mkdir -p "$D"
    cp -R ~/git/pi-sandbox/out ~/git/pi-sandbox/profiles "$D/"; ls "$D"
@@ -356,26 +358,31 @@ SoulForge parses the code itself, only `navigate` has less to go on; for Python,
    ```sh
    ~/bonsai/bonsai.sh stop; rm -rf ~/bonsai ~/git/pi-sandbox
    ```
-4. **Only if you also ran pi directly on the Mac** (README section 5; this guide doesn't).
+4. **Only if you also ran pi directly on the Mac** (README section 5; this guide doesn't),
+   **and use pi for nothing else.** If you do use it for other things, keep pi and `~/.pi`:
+   take the `bonsai` provider out of `~/.pi/agent/models.json` and set another
+   `defaultProvider` and `defaultModel` in `~/.pi/agent/settings.json`, and stop here.
    If you installed it with npm (`npm ls -g @earendil-works/pi-coding-agent` lists it):
    ```sh
    npm uninstall -g @earendil-works/pi-coding-agent
    ```
    Otherwise remove it the way you installed it (`which pi` shows where it is). Then its
-   config, sessions and the rg/fd it downloaded:
+   config, sessions, stored credentials and the rg/fd it downloaded:
    ```sh
    rm -rf ~/.pi
    ```
 5. **Only if nothing else needs them:**
    - Docker Desktop: Docker Desktop > Troubleshoot (the bug icon) > Uninstall, then move it
      from Applications to the Bin. This deletes all its containers, images and volumes too,
-     so step 2 can be skipped. It leaves its settings behind; with Docker Desktop gone:
-     ```sh
-     rm -rf ~/.docker ~/Library/Group\ Containers/group.com.docker ~/Library/Containers/com.docker.docker
-     ```
+     so step 2 can be skipped. It leaves some files behind (settings in `~/.docker` and
+     `~/Library/Group Containers/group.com.docker`, a helper in `/Library`, and more):
+     https://docs.docker.com/desktop/uninstall/ lists them. Delete the two `Containers`
+     folders in Finder: macOS refuses Terminal there unless it has Full Disk Access.
    - The command line tools (setup step 1): `sudo rm -rf /Library/Developer/CommandLineTools`.
      git goes with them.
    - This repository: `rm -rf ~/git/fukar`.
 
-Nothing else of this setup stays: it adds no login item, launchd job or shell profile line,
-and the model server runs only until it's stopped.
+Nothing else of fukar's own stays: its files add no login item, launchd job or shell profile
+line, and the model server runs only until it's stopped. Docker Desktop does add a login
+item; if you keep Docker Desktop but not this, turn it off in Docker Desktop > Settings >
+General > "Start Docker Desktop when you sign in".

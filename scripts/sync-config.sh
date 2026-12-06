@@ -33,5 +33,6 @@ cp "$SANDBOX/pi-agent/models.json" "$SANDBOX/pi-agent/settings.json" "$SB/pi-age
 cp "$SANDBOX"/pi-agent/extensions/*.ts "$SB/pi-agent/extensions/"
 cp "$SANDBOX/soulforge/config.json" "$SB/soulforge/"
 cp "$BONSAI/bonsai.sh" config/model-server/
-cp "$HOSTPI/models.json" "$HOSTPI/settings.json" config/host-pi/
+# Only if pi runs on the Mac too (the guide doesn't set that up; the repository's copy stays).
+if [ -d "$HOSTPI" ]; then cp "$HOSTPI/models.json" "$HOSTPI/settings.json" config/host-pi/; fi
 echo "copied; review with: git status && git diff"

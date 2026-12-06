@@ -199,8 +199,9 @@ rm -rf ~/git/pi-sandbox                        # clones, caches, reports, logs a
 ```
 Older images left untagged by rebuilds, and the build cache, can't be told apart from other
 projects': `docker image prune -f` and `docker builder prune -af` clear all projects' of them.
-If pi also ran directly on the Mac (section 5): `npm uninstall -g @earendil-works/pi-coding-agent`
-(if npm installed it), then `rm -rf ~/.pi`.
+If pi also ran directly on the Mac (section 5) and you use it for nothing else:
+`npm uninstall -g @earendil-works/pi-coding-agent` (if npm installed it), then `rm -rf ~/.pi`.
+If you do use it for other things, only take the `bonsai` provider out of its config.
 
 ### 4a. Profiles
 
