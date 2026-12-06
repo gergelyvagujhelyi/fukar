@@ -87,7 +87,7 @@ The standard is structured programming in Dijkstra's sense: code built so that a
 
 Go through these in order every time. Skipping them is how unfinished work gets reported as finished.
 
-1. Run the tests that cover what you changed, then the typecheck and lint commands above, and read the output. An error before the tests start is a failure to investigate, not a pass. If dependencies are missing, install them with the command above and run the check for real.
+1. Format the files you changed with the command above. Then run the tests that cover what you changed, then the typecheck and lint commands above, and read the output. An error before the tests start is a failure to investigate, not a pass. If dependencies are missing, install them with the command above and run the check for real.
 2. When a check fails, fix the cause. If the same approach has failed twice, stop repeating it: re-read the error, question the assumption behind your fix, and try a different explanation.
 3. Re-read your whole diff the way a reviewer would. Check every function you wrote or changed against the Code structure rules. Then look for empty, null, and zero inputs, boundary values, error paths, callers you did not update, behavior you changed without meaning to, and anything unrelated to the task.
 4. Finish the whole request. Pause only when you are blocked, when the request has two reasonable readings that lead to different designs, or when the next step is on the "Ask first" list below.
