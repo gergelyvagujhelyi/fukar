@@ -27,7 +27,7 @@ Structured programming in Dijkstra's sense: a reader should be able to check the
 ## Working rules
 
 - Read the code you will change, its callers, and its tests first, and match an existing example. Check an API against the installed package version before using it from memory.
-- Fix the cause, not the symptom. Never weaken a check to get a pass: no skipped or loosened tests, no `!` to silence a nullable warning, and no suppressed warnings (`#pragma warning disable`, `[SuppressMessage]`). For a nullable warning, handle the null or make the type nullable. The one exception is `= null!` on a member a framework sets, such as an EF Core property, where existing code already does it.
+- Fix the cause, not the symptom. Never weaken a check to get a pass: no skipped or loosened tests, no `!` to silence a nullable warning, and no suppressed warnings (`#pragma warning disable`, `[SuppressMessage]`). The one exception is `= null!` on a member a framework sets, such as an EF Core property, where existing code already does it.
 - Keep the diff to what the task needs. When you change a signature or a data shape, update every use.
 - A behavior change comes with a test that fails without it.
 - Before reporting done, format the files you changed, then run the build and the tests that cover your change, and re-read your diff against these rules. Then report the commands you ran, what they returned, and anything you could not verify.
