@@ -325,9 +325,38 @@ SoulForge parses the code itself, only `navigate` has less to go on; for Python,
 
 ## Removing it
 
-```sh
-docker rm -f pi-llama-proxy pi-egress-proxy && docker network rm pi-internal
-docker image ls --format '{{.Repository}}' | grep '^pi-sandbox-' | xargs docker rmi
-docker rmi pi-egress-proxy alpine/socat
-~/bonsai/bonsai.sh stop; rm -rf ~/bonsai ~/git/pi-sandbox
-```
+1. **Keep what you want first.** Reports, project notes and your profiles all live in
+   `~/git/pi-sandbox`, which step 3 deletes:
+   ```sh
+   D=~/fukar-backup; mkdir -p "$D"
+   cp -R ~/git/pi-sandbox/out ~/git/pi-sandbox/profiles "$D/"; ls "$D"
+   ```
+2. **Docker's part**, with Docker Desktop running:
+   ```sh
+   docker rm -f pi-sandbox pi-llama-proxy pi-egress-proxy; docker network rm pi-internal
+   docker image ls --format '{{.Repository}}' | grep '^pi-sandbox-' | xargs docker rmi
+   docker rmi pi-egress-proxy alpine/socat
+   docker builder prune -af       # the images' build cache, often several GB
+   ```
+   `docker builder prune -af` empties the whole build cache, other projects' included:
+   they rebuild slower once, nothing else.
+3. **The model server, the model and the sandbox** (clones, caches, reports, logs and notes
+   too):
+   ```sh
+   ~/bonsai/bonsai.sh stop; rm -rf ~/bonsai ~/git/pi-sandbox
+   ```
+4. **Only if you also ran pi directly on the Mac** (README section 5; this guide doesn't):
+   ```sh
+   npm uninstall -g @earendil-works/pi-coding-agent
+   rm -rf ~/.pi                   # its config, sessions and the rg/fd it downloaded
+   ```
+5. **Only if nothing else needs them:**
+   - Docker Desktop: Docker Desktop > Troubleshoot (the bug icon) > Uninstall, then move it
+     from Applications to the Bin. This deletes all its containers, images and volumes too,
+     so step 2 can be skipped.
+   - The command line tools (step 1): `sudo rm -rf /Library/Developer/CommandLineTools`.
+     git goes with them.
+   - This repository: `rm -rf ~/git/fukar`.
+
+Nothing else stays: the setup adds no login item, launchd job or shell profile line, and the
+model server runs only until it's stopped.

@@ -188,13 +188,16 @@ for u in ['https://pypi.org/simple/', 'https://registry.npmjs.org/', 'https://ap
 It should print `adb blocked`, `allowed` only for the last-run profile's package servers,
 and `refused https://github.com`.
 
-Remove everything:
+Remove everything (copy `out/` and your profiles somewhere else first if you want to keep
+them; SETUP-MACOS.md, "Removing it", has the steps in full):
 ```sh
-docker rm -f pi-llama-proxy pi-egress-proxy && docker network rm pi-internal
+docker rm -f pi-sandbox pi-llama-proxy pi-egress-proxy; docker network rm pi-internal
 docker image ls --format '{{.Repository}}' | grep '^pi-sandbox-' | xargs docker rmi
 docker rmi pi-egress-proxy alpine/socat
-~/bonsai/bonsai.sh stop && rm -rf ~/bonsai     # the model server and model
+docker builder prune -af                       # build cache (all projects')
+~/bonsai/bonsai.sh stop; rm -rf ~/bonsai       # the model server and model
 rm -rf ~/git/pi-sandbox                        # clones, caches, reports, logs and notes too
+npm uninstall -g @earendil-works/pi-coding-agent; rm -rf ~/.pi   # only if pi ran on the Mac (section 5)
 ```
 
 ### 4a. Profiles
