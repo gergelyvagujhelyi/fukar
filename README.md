@@ -188,14 +188,20 @@ for u in ['https://pypi.org/simple/', 'https://registry.npmjs.org/', 'https://ap
 It should print `adb blocked`, `allowed` only for the last-run profile's package servers,
 and `refused https://github.com`.
 
-Remove everything:
+Remove everything (first copy `out/`, your profiles and anything else you want to keep out
+of `~/git/pi-sandbox`; SETUP-MACOS.md, "Removing it", has the steps in full):
 ```sh
-docker rm -f pi-llama-proxy pi-egress-proxy && docker network rm pi-internal
+docker rm -f pi-sandbox pi-llama-proxy pi-egress-proxy; docker network rm pi-internal
 docker image ls --format '{{.Repository}}' | grep '^pi-sandbox-' | xargs docker rmi
 docker rmi pi-egress-proxy alpine/socat
-~/bonsai/bonsai.sh stop && rm -rf ~/bonsai     # the model server and model
+~/bonsai/bonsai.sh stop; rm -rf ~/bonsai       # the model server and model
 rm -rf ~/git/pi-sandbox                        # clones, caches, reports, logs and notes too
 ```
+Older images left untagged by rebuilds, and the build cache, can't be told apart from other
+projects': `docker image prune -f` and `docker builder prune -af` clear all projects' of them.
+If pi also ran directly on the Mac (section 5) and you use it for nothing else:
+`npm uninstall -g @earendil-works/pi-coding-agent` (if npm installed it), then `rm -rf ~/.pi`.
+If you do use it for other things, only take the `bonsai` provider out of its config.
 
 ### 4a. Profiles
 
