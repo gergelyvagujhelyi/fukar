@@ -374,10 +374,11 @@ SoulForge parses the code itself, only `navigate` has less to go on; for Python,
 5. **Only if nothing else needs them:**
    - Docker Desktop: Docker Desktop > Troubleshoot (the bug icon) > Uninstall, then move it
      from Applications to the Bin. This deletes all its containers, images and volumes too,
-     so step 2 can be skipped. It leaves some files behind (settings in `~/.docker` and
-     `~/Library/Group Containers/group.com.docker`, a helper in `/Library`, and more):
-     https://docs.docker.com/desktop/uninstall/ lists them. Delete the two `Containers`
-     folders in Finder: macOS refuses Terminal there unless it has Full Disk Access.
+     so step 2 can be skipped. It leaves `~/.docker` and
+     `~/Library/Group Containers/group.com.docker` behind, and sometimes
+     `~/Library/Containers/com.docker.docker` (https://docs.docker.com/desktop/uninstall/).
+     Delete them in Finder: macOS refuses Terminal in the two `Containers` folders unless
+     it has Full Disk Access.
    - The command line tools (setup step 1): `sudo rm -rf /Library/Developer/CommandLineTools`.
      git goes with them.
    - This repository: `rm -rf ~/git/fukar`.
