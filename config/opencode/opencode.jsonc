@@ -17,9 +17,9 @@
 // shell commands. README section 4 says why the other agents run in Docker.
 //
 // Written from OpenCode's docs and its schema (https://opencode.ai/config.json) in
-// December 2026; not yet run. Older OpenCode versions use the older format: "provider"
-// instead of "providers", "npm": "@ai-sdk/openai-compatible" instead of "package", and
-// "options" instead of "settings".
+// December 2026; not yet run. It needs an OpenCode from then or later: older versions use
+// another format ("provider", "npm", "options", ...) and reject this one. If yours does,
+// update OpenCode.
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "bonsai/bonsai-2.5-27b",
@@ -29,10 +29,11 @@
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "http://127.0.0.1:8080/v1",
-        // Off: Bonsai reads ~50 tokens/s, so a big first prompt takes minutes before
-        // the reply starts, past OpenCode's default 5-minute wait.
-        "headerTimeout": false,
-        "chunkTimeout": false
+        // 30 minutes instead of OpenCode's 5 (ms): Bonsai reads ~50 tokens/s, so a big
+        // prompt takes minutes before the reply starts. Still finite, so a server that
+        // hangs or was stopped mid-reply fails the request instead of waiting forever.
+        "headerTimeout": 1800000,
+        "chunkTimeout": 1800000
       },
       "models": {
         "bonsai-2.5-27b": {
@@ -42,7 +43,9 @@
             "tools": true,
             "input": ["text"],
             "output": ["text"],
-            "temperature": true,
+            // false: OpenCode sends no temperature of its own (some agents send 0, and
+            // temperature 0 makes this 2-bit thinking model loop); "body" sets it below.
+            "temperature": false,
             // The only efforts the server accepts; it turns any other into xhigh.
             "reasoning": { "supported": true, "effort": ["medium", "xhigh"] }
           },
@@ -53,14 +56,21 @@
             "reasoningField": "reasoning_content",
             "maxTokensField": "max_tokens"
           },
-          // PrismML's sampling, as in bonsai.sh: temperature 0 makes this 2-bit thinking
-          // model loop, and some agents send 0.
-          "body": { "temperature": 1.0, "top_p": 0.95 }
+          // PrismML's sampling, as in bonsai.sh, and medium thinking, as pi and SoulForge
+          // use: whatever effort OpenCode picks by itself, the server turns anything but
+          // medium into xhigh, which thinks longer at every step (README section 3).
+          "body": { "temperature": 1.0, "top_p": 0.95, "reasoning_effort": "medium" },
+          // For a hard area: pick this variant (/models, or bonsai/bonsai-2.5-27b#xhigh).
+          "variants": [{ "id": "xhigh", "body": { "reasoning_effort": "xhigh" } }]
         }
       }
     }
+  },
+  // The server has one slot and caches one conversation: any side call makes the next
+  // step read the whole conversation again (minutes). So no session titles from the
+  // model. If steps after the first are still slow, look for other side calls in
+  // OpenCode's log.
+  "agents": {
+    "title": { "disabled": true }
   }
-  // The server has one slot and caches one conversation: any side call (a session
-  // title, a summary) makes the next step read the whole conversation again. If steps
-  // after the first are slow, look for those.
 }
